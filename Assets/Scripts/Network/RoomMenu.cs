@@ -157,9 +157,16 @@ namespace LastWave.Network
                     break;
 
                 case RoomState.InRoom:
-                    Label(config, "Room code (give it to your friends):", config.UiTextColor);
-                    Field(config, _room.JoinCode ?? string.Empty); // a text field so the code can be copied
-                    Label(config, $"Players: {_room.PlayerCount}/{config.MaxPlayers}", config.UiTextColor);
+                    if (_room.IsSolo)
+                    {
+                        Label(config, config.LobbySoloText, config.UiTextColor); // story 025: no code, no player count
+                    }
+                    else
+                    {
+                        Label(config, "Room code (give it to your friends):", config.UiTextColor);
+                        Field(config, _room.JoinCode ?? string.Empty); // a text field so the code can be copied
+                        Label(config, $"Players: {_room.PlayerCount}/{config.MaxPlayers}", config.UiTextColor);
+                    }
                     // Story 023 AC 6: another player confirmed the character I had selected; shown until I pick again.
                     var lobbySelection = CharacterSelection.Instance;
                     if (lobbySelection != null && NetworkManager.Singleton != null && lobbySelection.WasTaken(NetworkManager.Singleton.LocalClientId))
@@ -426,6 +433,7 @@ namespace LastWave.Network
                     Label(config, "Room code:", config.UiTextColor);
                     _codeInput = Field(config, _codeInput);
                     if (Button(config, "Join room")) _room.JoinRoom(_codeInput);
+                    if (Button(config, config.MenuSoloButtonText)) _room.StartSolo(); // story 025: temporary, story 027 replaces it
                     if (Button(config, config.MenuBackText)) _page = Page.Main;
                     break;
 
@@ -499,7 +507,9 @@ namespace LastWave.Network
             UiPointerBlock.Register(rect);
             UiSkin.Frame(rect, config.HudRoomPlateTexture, config.HudRoomPlateBorder);
 
-            string text = _room.State == RoomState.InRoom
+            string text = _room.State == RoomState.InRoom && _room.IsSolo
+                ? config.RoomStripOfflineText
+                : _room.State == RoomState.InRoom
                 ? $"{config.RoomStripCodeLabel}: {_room.JoinCode}   {config.RoomStripPlayersLabel}: {_room.PlayerCount}/{config.MaxPlayers}"
                 : _room.Message;
             float padding = config.HudRoomTextPadding * scale;

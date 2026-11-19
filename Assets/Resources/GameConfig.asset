@@ -379,6 +379,19 @@ MonoBehaviour:
   MainMenuSettingText: Setting
   MainMenuQuitText: Quit
   MenuBackText: Back
+  MenuSoloButtonText: Solo (offline)
+  SoloStartingText: Starting solo game...
+  SoloStartFailedText: Could not start the offline game. Please try again.
+  LobbySoloText: Offline solo game
+  RoomStripOfflineText: Offline
+  OnlineUnreachableText: Could not reach the online service. Check your internet,
+    or play Solo (offline).
+  OnlineCleanupText: Cleaning up the last online attempt... Try again in a moment.
+  OnlineTimeoutSeconds: 15
+  SoloPortMin: 30000
+  SoloPortMax: 45000
+  SoloPortAttempts: 8
+  SoloShutdownWaitSeconds: 5
   HowToPlayPanelWidth: 720
   HowToPlayTitleText: How to Play
   HowToPlayLines:

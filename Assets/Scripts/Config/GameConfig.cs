@@ -1131,6 +1131,44 @@ namespace LastWave.Config
         /// <summary>Story 022: last button on the room and How to Play pages; returns to the Main Menu.</summary>
         public string MenuBackText = "Back";
 
+        // ---- Story 025: offline solo ----
+
+        /// <summary>Story 025: room page button that starts an offline solo game (temporary until story 027's mode choice).</summary>
+        public string MenuSoloButtonText = "Solo (offline)";
+
+        /// <summary>Story 025: panel text while the local host starts.</summary>
+        public string SoloStartingText = "Starting solo game...";
+
+        /// <summary>Story 025: message when the local host could not start (no free port, transport missing).</summary>
+        public string SoloStartFailedText = "Could not start the offline game. Please try again.";
+
+        /// <summary>Story 025: lobby line in place of the room code and player count in a solo game.</summary>
+        public string LobbySoloText = "Offline solo game";
+
+        /// <summary>Story 025: Game scene strip text (top right) in a solo game.</summary>
+        public string RoomStripOfflineText = "Offline";
+
+        /// <summary>Story 025: message when Create room / Join room cannot reach the online service in time, or the network is down.</summary>
+        public string OnlineUnreachableText = "Could not reach the online service. Check your internet, or play Solo (offline).";
+
+        /// <summary>Story 025: message when Create room, Join room or Solo is pressed while a timed-out online attempt is still being cleaned up.</summary>
+        public string OnlineCleanupText = "Cleaning up the last online attempt... Try again in a moment.";
+
+        /// <summary>Story 025: seconds the online sign-in, and then the session create or join, may each take before giving up.</summary>
+        [Min(1f)] public float OnlineTimeoutSeconds = 15f;
+
+        /// <summary>Story 025: lowest loopback port a solo game tries.</summary>
+        [Min(1024)] public int SoloPortMin = 30000;
+
+        /// <summary>Story 025: highest loopback port a solo game tries.</summary>
+        [Min(1024)] public int SoloPortMax = 45000;
+
+        /// <summary>Story 025: how many random ports a solo start tries before it gives up.</summary>
+        [Min(1)] public int SoloPortAttempts = 8;
+
+        /// <summary>Story 025: seconds to wait for a NetworkManager shutdown in progress to finish before a solo start or leave goes on.</summary>
+        [Min(0.5f)] public float SoloShutdownWaitSeconds = 5f;
+
         /// <summary>Story 022: How to Play panel width in reference pixels (wider than <see cref="MenuPanelWidth"/> so each line fits on one row). Its height follows the lines.</summary>
         [Min(1f)] public float HowToPlayPanelWidth = 720f;
 
