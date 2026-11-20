@@ -248,6 +248,12 @@ namespace LastWave.Flow
         {
             if (_result == result) return;
             _result = result;
+            // Story 027: only the host or solo machine saves progress (a joining client's machine never unlocks from a win it did
+            // not host). A stage win (StageCleared, story 028) unlocks nothing here; only a Free Play win (MapCleared) opens the next map.
+            // Every other result clears the line, so an unlock from an earlier game never shows again.
+            if (result == GameResult.Win && MapCleared && _online && _network != null && _network.IsServer)
+                Progress.PlayerProgress.RecordMapWin(Network.MatchSetup.Resolve(_config ?? GameConfig.Instance).Map);
+            else Progress.PlayerProgress.ClearNewlyUnlocked();
             // Everyone re-arms the "everyone is dead" check on a restart (its flag would block the next game).
             if (result == GameResult.None && _defeat != null) _defeat.ResetLocal();
             OnOutcomeChanged?.Invoke(result);

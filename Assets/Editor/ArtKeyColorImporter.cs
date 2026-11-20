@@ -22,7 +22,15 @@ namespace LastWave.EditorTools
     public sealed class ArtKeyColorImporter : AssetPostprocessor
     {
         private const string ArtFolder = "Assets/Art/";
-        private const uint Version = 2;
+        private const uint Version = 4;
+
+        // Enemy sprite sheets (Assets/Art/Enemies/) are grids of equal cells; generated frames often reach across a cell
+        // border, so a claw tip of the next frame shows at the edge of this one. Must match GameConfig.EnemySheetCellPixels
+        // (the importer runs before the config asset can be read safely).
+        private const string EnemyFolder = "Assets/Art/Enemies/";
+        private const int EnemyCellPixels = 256;
+        // A piece that touches its cell border and is smaller than this share of the cell's biggest piece is a neighbour's.
+        private const float StrayPieceShare = 0.2f;
 
         // "Key strength" = how far the two key channels sit above the third one (magenta: min(R,B) - G).
         // "Key brightness" = the weaker of the two key channels (magenta: min(R,B)).
@@ -73,11 +81,15 @@ namespace LastWave.EditorTools
             var clear = new bool[px.Length];
             var queue = new Queue<int>();
 
-            // Strong background anywhere.
+            // Strong background anywhere. Enemy sheets are cleared down to the weak level anywhere too: generated monsters keep
+            // dim key-coloured shading in the gaps between spikes and legs that touches no cleared pixel, which showed as a
+            // pink fringe in game (their own colours are never key-like).
+            bool enemy = assetPath.StartsWith(EnemyFolder);
+            int strongStrength = enemy ? WeakStrength : StrongStrength, strongBrightness = enemy ? WeakBrightness : StrongBrightness;
             for (int i = 0; i < px.Length; i++)
             {
                 Measure(px[i], key, out int strength, out int brightness);
-                if (strength >= StrongStrength && brightness >= StrongBrightness)
+                if (strength >= strongStrength && brightness >= strongBrightness)
                 {
                     clear[i] = true;
                     queue.Enqueue(i);
@@ -109,10 +121,12 @@ namespace LastWave.EditorTools
                 for (int x = 0; x < w; x++)
                 {
                     int i = y * w + x;
-                    if (clear[i] || !NearCleared(clear, w, h, x, y)) continue;
+                    if (clear[i] || (!enemy && !NearCleared(clear, w, h, x, y))) continue; // enemy sheets: every pixel
                     px[i] = Despill(px[i], key);
                 }
             }
+
+            if (enemy) ClearStrayPieces(clear, w, h);
 
             for (int i = 0; i < px.Length; i++)
             {
@@ -121,6 +135,60 @@ namespace LastWave.EditorTools
 
             texture.SetPixels32(px);
             texture.Apply(texture.mipmapCount > 1);
+        }
+
+        // Per sheet cell: clears the small pieces (8-connected, inside the cell) that touch the cell border, which are parts
+        // of a neighbouring frame. The frame's own body, even where it reaches the border, is the big piece and stays.
+        private static void ClearStrayPieces(bool[] clear, int w, int h)
+        {
+            var label = new int[clear.Length]; // 0 = not visited
+            var stack = new Stack<int>();
+            var pieces = new List<List<int>>();
+            var touches = new List<bool>();
+            int next = 1;
+            for (int cy = 0; cy + EnemyCellPixels <= h; cy += EnemyCellPixels)
+            for (int cx = 0; cx + EnemyCellPixels <= w; cx += EnemyCellPixels)
+            {
+                pieces.Clear();
+                touches.Clear();
+                int biggest = 0;
+                for (int y = cy; y < cy + EnemyCellPixels; y++)
+                for (int x = cx; x < cx + EnemyCellPixels; x++)
+                {
+                    int start = y * w + x;
+                    if (clear[start] || label[start] != 0) continue;
+                    var piece = new List<int>();
+                    bool edge = false;
+                    label[start] = next;
+                    stack.Push(start);
+                    while (stack.Count > 0)
+                    {
+                        int i = stack.Pop();
+                        piece.Add(i);
+                        int px = i % w, py = i / w;
+                        if (px == cx || py == cy || px == cx + EnemyCellPixels - 1 || py == cy + EnemyCellPixels - 1) edge = true;
+                        for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = px + dx, ny = py + dy;
+                            if (nx < cx || ny < cy || nx >= cx + EnemyCellPixels || ny >= cy + EnemyCellPixels) continue;
+                            int n = ny * w + nx;
+                            if (clear[n] || label[n] != 0) continue;
+                            label[n] = next;
+                            stack.Push(n);
+                        }
+                    }
+                    next++;
+                    pieces.Add(piece);
+                    touches.Add(edge);
+                    if (piece.Count > biggest) biggest = piece.Count;
+                }
+                for (int p = 0; p < pieces.Count; p++)
+                {
+                    if (!touches[p] || pieces[p].Count >= StrayPieceShare * biggest) continue;
+                    foreach (int i in pieces[p]) clear[i] = true;
+                }
+            }
         }
 
         // Majority of the four corners decides; a transparent corner means the image already has real alpha.

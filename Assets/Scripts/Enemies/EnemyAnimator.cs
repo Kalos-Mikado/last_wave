@@ -103,7 +103,7 @@ namespace LastWave.Enemies
             _animSpeed = look.AnimationSpeed;
             Texture2D texture = map.GetEnemySheet(kind);
             if (texture == null) texture = kind == EnemyKind.Boss ? _bossSheet : kind == EnemyKind.MiniBoss ? _miniBossSheet : _normalSheet;
-            _sheet = SpriteSheet.Get(texture, _config.EnemySheetCellPixels, look.PixelsPerUnit);
+            _sheet = SpriteSheet.Get(texture, _config.EnemySheetCellPixels, look.PixelsPerUnit, alignFeet: true);
 
             // The sprite pivot is the bottom of its cell and the feet sit FeetGapPixels above it; the feet go
             // ColliderSize.y / 2 below the enemy centre (where the old box ended). The root scale (Size) scales this too.

@@ -785,7 +785,6 @@ MonoBehaviour:
   MainMenuSettingText: Setting
   MainMenuQuitText: Quit
   MenuBackText: Back
-  MenuSoloButtonText: Solo (offline)
   SoloStartingText: Starting solo game...
   SoloStartFailedText: Could not start the offline game. Please try again.
   LobbySoloText: Offline solo game
@@ -798,6 +797,32 @@ MonoBehaviour:
   SoloPortMax: 45000
   SoloPortAttempts: 8
   SoloShutdownWaitSeconds: 5
+  ModeCampaignText: Campaign
+  ModeCampaignSoonText: Campaign is coming soon.
+  ModeFreePlayText: Free Play
+  FreePlayPanelWidth: 880
+  FreePlayMapTitleText: Choose a map
+  FreePlayDifficultyTitleText: Choose a difficulty
+  FreePlayLockedFormat: '{0}
+
+    Locked'
+  FreePlayChoiceFontSize: 24
+  FreePlayLockedTint: {r: 0.85, g: 0.85, b: 0.85, a: 1}
+  FreePlaySelectedColor: {r: 1, g: 0.82, b: 0.25, a: 1}
+  FreePlaySelectedThickness: 5
+  FreePlayChoiceGap: 14
+  FreePlaySoloText: Play solo (offline)
+  FreePlayCreateRoomText: Create room
+  FreePlayJoinRoomText: Join room
+  JoinCodeLabelText: 'Room code:'
+  JoinHostChoosesText: The host chooses the map and difficulty.
+  JoinButtonText: Join
+  LobbyMatchFormat: 'Map: {0}
+
+    Difficulty: {1}'
+  EndUnlockFormat: 'Map {0} unlocked: {1}'
+  EndUnlockFontSize: 34
+  EndUnlockColor: {r: 1, g: 0.82, b: 0.25, a: 1}
   HowToPlayPanelWidth: 720
   HowToPlayTitleText: How to Play
   HowToPlayLines:

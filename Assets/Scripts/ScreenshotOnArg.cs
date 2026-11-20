@@ -12,10 +12,22 @@ public class ScreenshotOnArg : MonoBehaviour
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--open-settings") >= 0) LastWave.UI.SettingsPanel.Open(null);
         // Story 024: --open-pause draws the pause menu over the first scene (no room needed; its buttons do nothing).
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--open-pause") >= 0) LastWave.UI.PauseMenu.ShowSample();
+        // Story 027: saved-progress test args (a normal run has none of them, so nothing changes):
+        // --progress-reset clears the saved progress (only map 1 open); --unlock-all opens every map; --unlock <n> opens maps 1 to n;
+        // --unlock-demo makes the end screen show the unlock line for map 2 without saving (use with --scene Game --force-outcome win).
+        // Applied in this order, so "--progress-reset --unlock 2" gives exactly maps 1 and 2.
+        var args = System.Environment.GetCommandLineArgs();
+        if (System.Array.IndexOf(args, "--progress-reset") >= 0) LastWave.Progress.PlayerProgress.Reset();
+        if (System.Array.IndexOf(args, "--unlock-all") >= 0) LastWave.Progress.PlayerProgress.SetHighestUnlocked(int.MaxValue);
+        if (int.TryParse(Arg("--unlock"), out int unlockCount) && unlockCount >= 1) LastWave.Progress.PlayerProgress.SetHighestUnlocked(unlockCount - 1);
+        if (System.Array.IndexOf(args, "--unlock-demo") >= 0) LastWave.Progress.PlayerProgress.ShowUnlockSample(1);
         // Story 022: --page play | howtoplay | select opens that menu page (default: the Main Menu).
+        // Story 027: --page mode | freeplay | join opens the mode choice, the Free Play screen, or the join page; "play" is the mode choice.
         var page = Arg("--page");
         var menu = page == null ? null : FindAnyObjectByType<LastWave.Network.RoomMenu>();
-        if (menu != null && page == "play") menu.ShowPage(LastWave.Network.RoomMenu.Page.Room);
+        if (menu != null && (page == "play" || page == "mode")) menu.ShowPage(LastWave.Network.RoomMenu.Page.Mode);
+        if (menu != null && page == "freeplay") menu.ShowPage(LastWave.Network.RoomMenu.Page.FreePlay);
+        if (menu != null && page == "join") menu.ShowPage(LastWave.Network.RoomMenu.Page.Room);
         if (menu != null && page == "howtoplay") menu.ShowPage(LastWave.Network.RoomMenu.Page.HowToPlay);
         // Story 023: --page select draws the character cards with fake picks (layout only, no room).
         if (menu != null && page == "select") menu.ShowSampleSelect();

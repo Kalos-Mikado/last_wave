@@ -1431,9 +1431,6 @@ namespace LastWave.Config
 
         // ---- Story 025: offline solo ----
 
-        /// <summary>Story 025: room page button that starts an offline solo game (temporary until story 027's mode choice).</summary>
-        public string MenuSoloButtonText = "Solo (offline)";
-
         /// <summary>Story 025: panel text while the local host starts.</summary>
         public string SoloStartingText = "Starting solo game...";
 
@@ -1466,6 +1463,75 @@ namespace LastWave.Config
 
         /// <summary>Story 025: seconds to wait for a NetworkManager shutdown in progress to finish before a solo start or leave goes on.</summary>
         [Min(0.5f)] public float SoloShutdownWaitSeconds = 5f;
+
+        // ---- Story 027: mode choice, Free Play screen, map unlocks. All positions are in reference pixels (see UiReferenceHeight). ----
+        // The pages use the menu panel (MenuPanelPosition, MenuPanelPadding, MenuButtonHeight, MenuRowSpacing) like the other menu pages.
+
+        /// <summary>Story 027: mode page, button for the Campaign (story 028 builds it; greyed until then).</summary>
+        public string ModeCampaignText = "Campaign";
+
+        /// <summary>Story 027: mode page, line under the greyed Campaign button.</summary>
+        public string ModeCampaignSoonText = "Campaign is coming soon.";
+
+        /// <summary>Story 027: mode page, button that opens the Free Play screen.</summary>
+        public string ModeFreePlayText = "Free Play";
+
+        /// <summary>Story 027: width of the Free Play page's panel (wider than <see cref="MenuPanelWidth"/> so the map and difficulty buttons sit side by side).</summary>
+        [Min(1f)] public float FreePlayPanelWidth = 880f;
+
+        /// <summary>Story 027: heading above the map buttons.</summary>
+        public string FreePlayMapTitleText = "Choose a map";
+
+        /// <summary>Story 027: heading above the difficulty buttons.</summary>
+        public string FreePlayDifficultyTitleText = "Choose a difficulty";
+
+        /// <summary>Story 027: text of a locked map's button; {0} is the map name. A new line splits it into two lines.</summary>
+        public string FreePlayLockedFormat = "{0}\nLocked";
+
+        /// <summary>Story 027: font size of the map and difficulty buttons, in reference pixels.</summary>
+        [Min(8)] public int FreePlayChoiceFontSize = 24;
+
+        /// <summary>Story 027: colour multiplied onto a locked map's button and text (drawn dim, cannot be clicked).</summary>
+        public Color FreePlayLockedTint = new Color(0.85f, 0.85f, 0.85f, 1f);
+
+        /// <summary>Story 027: colour of the outline drawn round the chosen map and the chosen difficulty.</summary>
+        public Color FreePlaySelectedColor = new Color(1f, 0.82f, 0.25f, 1f);
+
+        /// <summary>Story 027: thickness of that outline, in reference pixels.</summary>
+        [Min(1f)] public float FreePlaySelectedThickness = 5f;
+
+        /// <summary>Story 027: gap between two buttons in a row of choices, in reference pixels.</summary>
+        [Min(0f)] public float FreePlayChoiceGap = 14f;
+
+        /// <summary>Story 027: button that starts an offline solo game with the chosen map and difficulty.</summary>
+        public string FreePlaySoloText = "Play solo (offline)";
+
+        /// <summary>Story 027: button that creates an online room with the chosen map and difficulty.</summary>
+        public string FreePlayCreateRoomText = "Create room";
+
+        /// <summary>Story 027: button that opens the join page (a friend joins with the host's choice).</summary>
+        public string FreePlayJoinRoomText = "Join room";
+
+        /// <summary>Story 027: join page, line above the code field.</summary>
+        public string JoinCodeLabelText = "Room code:";
+
+        /// <summary>Story 027: join page, line telling the joiner who picks the map and difficulty.</summary>
+        public string JoinHostChoosesText = "The host chooses the map and difficulty.";
+
+        /// <summary>Story 027: join page, the button that joins with the typed code.</summary>
+        public string JoinButtonText = "Join";
+
+        /// <summary>Story 027: lobby line showing the host's choice; {0} is the map name, {1} the difficulty name.</summary>
+        public string LobbyMatchFormat = "Map: {0}\nDifficulty: {1}";
+
+        /// <summary>Story 027: end screen line when this win unlocked a map; {0} is the map number from 1, {1} its name.</summary>
+        public string EndUnlockFormat = "Map {0} unlocked: {1}";
+
+        /// <summary>Story 027: font size of the unlock line on the end screen, in reference pixels.</summary>
+        [Min(8)] public int EndUnlockFontSize = 34;
+
+        /// <summary>Story 027: colour of the unlock line on the end screen.</summary>
+        public Color EndUnlockColor = new Color(1f, 0.82f, 0.25f, 1f);
 
         /// <summary>Story 022: How to Play panel width in reference pixels (wider than <see cref="MenuPanelWidth"/> so each line fits on one row). Its height follows the lines.</summary>
         [Min(1f)] public float HowToPlayPanelWidth = 720f;
