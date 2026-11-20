@@ -107,17 +107,9 @@ MonoBehaviour:
   BaseBarOffsetY: 2
   BaseDamagedThreshold: 0.5
   BaseWorldWidth: 3.2
-  BaseOutlinePixelWidth: 1215
-  BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1074}
-  BaseOutlineCenterPixels: {x: 626, y: 626, z: 627}
-  BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
   BaseGroundOffsetY: -0.75
   BaseColliderSize: {x: 2.9, y: 2.3}
   MapSortingOrder: -100
-  MapFit: 0
-  MapTopBandFraction: 0.094
-  MapBottomBandFraction: 0.11
-  MapWallThickness: 2
   BaseHitboxTolerance: 0.06
   PlayerHitboxTolerance: 0.06
   EnemyHitboxTolerance: 0.05
@@ -199,6 +191,435 @@ MonoBehaviour:
     PlayerDamage: 35
     BaseDamage: 50
     Edge: 8
+  Maps:
+  - DisplayName: Jungle Outpost
+    ArtFolder: Map1
+    BackgroundName: map1
+    Background: {fileID: 2800000, guid: a48a9297e07758f459b94aae10f1b6b8, type: 3}
+    BaseIntact: {fileID: 2800000, guid: 22fa086b4d9719a408f88d40b37e421c, type: 3}
+    BaseDamaged: {fileID: 2800000, guid: d614cd3441e44e543881c485862aada1, type: 3}
+    BaseDestroyed: {fileID: 2800000, guid: 534d2e41b568a6a44847518d9f2a9409, type: 3}
+    EnemyNormalSheet: {fileID: 2800000, guid: 92d57727d6cee1b4e805d25924b38d35, type: 3}
+    EnemyMiniBossSheet: {fileID: 2800000, guid: f96fc0ea6d539a949baa1cb4d3132729, type: 3}
+    EnemyBossSheet: {fileID: 2800000, guid: 4c5171f7304bb5541a270d32286dfef6, type: 3}
+    Fit: 0
+    TopBandFraction: 0.094
+    BottomBandFraction: 0.11
+    WallThickness: 2
+    BaseOutlinePixelWidth: 1215
+    BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1074}
+    BaseOutlineCenterPixels: {x: 626, y: 626, z: 627}
+    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    NormalLook:
+      PixelsPerUnit: 170
+      FeetGapPixels: 43
+      ColliderSize: {x: 0.9, y: 0.65}
+      AnimationSpeed: 1
+    MiniBossLook:
+      PixelsPerUnit: 184
+      FeetGapPixels: 24
+      ColliderSize: {x: 0.9, y: 0.95}
+      AnimationSpeed: 0.6
+    BossLook:
+      PixelsPerUnit: 208
+      FeetGapPixels: 25
+      ColliderSize: {x: 0.9, y: 0.92}
+      AnimationSpeed: 0.45
+    FreePlayWaves: []
+    FreePlayBosses: []
+    Stages:
+    - DisplayName: Stage 1
+      WaveCount: 5
+      StartCount: 4
+      CountStep: 2
+      StartSpeed: 1.5
+      SpeedStep: 0.1
+      Health: 20
+      HealthStep: 0
+      SpawnInterval: 1
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 2
+      WaveCount: 5
+      StartCount: 6
+      CountStep: 2
+      StartSpeed: 1.6
+      SpeedStep: 0.1
+      Health: 20
+      HealthStep: 0
+      SpawnInterval: 0.9
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 3
+      WaveCount: 5
+      StartCount: 8
+      CountStep: 2
+      StartSpeed: 1.7
+      SpeedStep: 0.1
+      Health: 30
+      HealthStep: 0
+      SpawnInterval: 0.8
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 1
+        Size: 2
+        Health: 300
+        Speed: 0.8
+        PlayerDamage: 20
+        BaseDamage: 25
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 4
+      WaveCount: 5
+      StartCount: 10
+      CountStep: 3
+      StartSpeed: 1.9
+      SpeedStep: 0.1
+      Health: 30
+      HealthStep: 0
+      SpawnInterval: 0.7
+      SpawnIntervalStep: -0.04
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 5
+      WaveCount: 5
+      StartCount: 12
+      CountStep: 3
+      StartSpeed: 2.1
+      SpeedStep: 0.1
+      Health: 40
+      HealthStep: 0
+      SpawnInterval: 0.6
+      SpawnIntervalStep: -0.03
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 2
+        Size: 3
+        Health: 1000
+        Speed: 0.7
+        PlayerDamage: 35
+        BaseDamage: 50
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+  - DisplayName: Frozen Pass
+    ArtFolder: Map2
+    BackgroundName: map2
+    Background: {fileID: 2800000, guid: fc7fa0e2cd8b9794aab37d0e5c1ace9b, type: 3}
+    BaseIntact: {fileID: 2800000, guid: cf1bb68cfc6a2754b88be2f04b8f367f, type: 3}
+    BaseDamaged: {fileID: 2800000, guid: 023f41d9f2434034ca0c58c7ee183c51, type: 3}
+    BaseDestroyed: {fileID: 2800000, guid: 136bce196f39a794c942037bb97e7bfc, type: 3}
+    EnemyNormalSheet: {fileID: 2800000, guid: 9c1ae7c2c08b08b438d08199f0c5a976, type: 3}
+    EnemyMiniBossSheet: {fileID: 2800000, guid: 563a806b17b9fa14d92cfaf89fe2332c, type: 3}
+    EnemyBossSheet: {fileID: 2800000, guid: edfc97e5abe7226448e5c64a51c94c16, type: 3}
+    Fit: 0
+    TopBandFraction: 0.094
+    BottomBandFraction: 0.116
+    WallThickness: 2
+    BaseOutlinePixelWidth: 1217
+    BaseOutlineBottomPixels: {x: 1075, y: 1075, z: 1073}
+    BaseOutlineCenterPixels: {x: 627, y: 626, z: 626}
+    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    NormalLook:
+      PixelsPerUnit: 185
+      FeetGapPixels: 46
+      ColliderSize: {x: 0.9, y: 0.6}
+      AnimationSpeed: 1
+    MiniBossLook:
+      PixelsPerUnit: 200
+      FeetGapPixels: 21
+      ColliderSize: {x: 0.9, y: 0.92}
+      AnimationSpeed: 0.6
+    BossLook:
+      PixelsPerUnit: 228
+      FeetGapPixels: 42
+      ColliderSize: {x: 0.9, y: 0.65}
+      AnimationSpeed: 0.45
+    FreePlayWaves: []
+    FreePlayBosses: []
+    Stages:
+    - DisplayName: Stage 1
+      WaveCount: 5
+      StartCount: 5
+      CountStep: 2
+      StartSpeed: 1.7
+      SpeedStep: 0.1
+      Health: 30
+      HealthStep: 0
+      SpawnInterval: 1
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 2
+      WaveCount: 5
+      StartCount: 8
+      CountStep: 2
+      StartSpeed: 1.8000001
+      SpeedStep: 0.1
+      Health: 30
+      HealthStep: 0
+      SpawnInterval: 0.9
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 3
+      WaveCount: 5
+      StartCount: 10
+      CountStep: 2
+      StartSpeed: 1.9000001
+      SpeedStep: 0.1
+      Health: 40
+      HealthStep: 0
+      SpawnInterval: 0.8
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 1
+        Size: 2
+        Health: 450
+        Speed: 0.90000004
+        PlayerDamage: 25
+        BaseDamage: 31
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 4
+      WaveCount: 5
+      StartCount: 12
+      CountStep: 4
+      StartSpeed: 2.1
+      SpeedStep: 0.1
+      Health: 40
+      HealthStep: 0
+      SpawnInterval: 0.7
+      SpawnIntervalStep: -0.04
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 5
+      WaveCount: 5
+      StartCount: 15
+      CountStep: 4
+      StartSpeed: 2.3
+      SpeedStep: 0.1
+      Health: 50
+      HealthStep: 0
+      SpawnInterval: 0.6
+      SpawnIntervalStep: -0.03
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 2
+        Size: 3
+        Health: 1500
+        Speed: 0.8
+        PlayerDamage: 44
+        BaseDamage: 62
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+  - DisplayName: Ember Wastes
+    ArtFolder: Map3
+    BackgroundName: map3
+    Background: {fileID: 2800000, guid: 80ecadc0a2b1d544481f52001f6d2526, type: 3}
+    BaseIntact: {fileID: 2800000, guid: 253846b0a24121c4483c7c24e8f01ee1, type: 3}
+    BaseDamaged: {fileID: 2800000, guid: fdbdce3962a349a409fbe1053ecd71e1, type: 3}
+    BaseDestroyed: {fileID: 2800000, guid: bd545371249569b40bc162532ae12cb3, type: 3}
+    EnemyNormalSheet: {fileID: 2800000, guid: 0228279d657654645954b7890f767390, type: 3}
+    EnemyMiniBossSheet: {fileID: 2800000, guid: e82d12679289f784693cddb32a2bc71e, type: 3}
+    EnemyBossSheet: {fileID: 2800000, guid: 3ffd05cd9f06adb4aa3bac999fa16c42, type: 3}
+    Fit: 0
+    TopBandFraction: 0.098
+    BottomBandFraction: 0.116
+    WallThickness: 2
+    BaseOutlinePixelWidth: 1218
+    BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1075}
+    BaseOutlineCenterPixels: {x: 626, y: 627, z: 627}
+    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    NormalLook:
+      PixelsPerUnit: 200
+      FeetGapPixels: 54
+      ColliderSize: {x: 0.9, y: 0.53}
+      AnimationSpeed: 1
+    MiniBossLook:
+      PixelsPerUnit: 178
+      FeetGapPixels: 29
+      ColliderSize: {x: 0.9, y: 1.03}
+      AnimationSpeed: 0.6
+    BossLook:
+      PixelsPerUnit: 230
+      FeetGapPixels: 26
+      ColliderSize: {x: 0.9, y: 0.82}
+      AnimationSpeed: 0.45
+    FreePlayWaves: []
+    FreePlayBosses: []
+    Stages:
+    - DisplayName: Stage 1
+      WaveCount: 5
+      StartCount: 6
+      CountStep: 3
+      StartSpeed: 1.9
+      SpeedStep: 0.1
+      Health: 40
+      HealthStep: 0
+      SpawnInterval: 1
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 2
+      WaveCount: 5
+      StartCount: 9
+      CountStep: 3
+      StartSpeed: 2
+      SpeedStep: 0.1
+      Health: 40
+      HealthStep: 0
+      SpawnInterval: 0.9
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 3
+      WaveCount: 5
+      StartCount: 12
+      CountStep: 3
+      StartSpeed: 2.1000001
+      SpeedStep: 0.1
+      Health: 50
+      HealthStep: 0
+      SpawnInterval: 0.8
+      SpawnIntervalStep: -0.05
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 1
+        Size: 2
+        Health: 600
+        Speed: 1
+        PlayerDamage: 30
+        BaseDamage: 38
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 4
+      WaveCount: 5
+      StartCount: 15
+      CountStep: 4
+      StartSpeed: 2.3
+      SpeedStep: 0.1
+      Health: 50
+      HealthStep: 0
+      SpawnInterval: 0.7
+      SpawnIntervalStep: -0.04
+      Edges: 8
+      WaveOverrides: []
+      Bosses: []
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+    - DisplayName: Stage 5
+      WaveCount: 5
+      StartCount: 18
+      CountStep: 4
+      StartSpeed: 2.5
+      SpeedStep: 0.1
+      Health: 60
+      HealthStep: 0
+      SpawnInterval: 0.6
+      SpawnIntervalStep: -0.03
+      Edges: 8
+      WaveOverrides: []
+      Bosses:
+      - Wave: 5
+        Kind: 2
+        Size: 3
+        Health: 2000
+        Speed: 0.9
+        PlayerDamage: 52
+        BaseDamage: 75
+        Edge: 8
+      StoryBefore: 
+      StoryAfter: 
+      BattlefieldProps: []
+      SpecialEnemies: []
+  Difficulties:
+  - DisplayName: Easy
+    HealthMultiplier: 0.75
+    CountMultiplier: 0.75
+    SpeedMultiplier: 0.85
+    SpawnIntervalMultiplier: 1.15
+  - DisplayName: Medium
+    HealthMultiplier: 1
+    CountMultiplier: 1
+    SpeedMultiplier: 1
+    SpawnIntervalMultiplier: 1
+  - DisplayName: Hard
+    HealthMultiplier: 1.35
+    CountMultiplier: 1.35
+    SpeedMultiplier: 1.15
+    SpawnIntervalMultiplier: 0.85
+  DefaultDifficultyIndex: 1
   MiniBossLabel: Mini-boss
   BossLabel: Boss
   BossBarSize: {x: 600, y: 44}
@@ -320,21 +741,6 @@ MonoBehaviour:
   PlayerAimSyncStepDegrees: 0.5
   PlayerAimRemoteSmoothing: 20
   EnemySheetCellPixels: 256
-  EnemyNormalLook:
-    PixelsPerUnit: 170
-    FeetGapPixels: 43
-    ColliderSize: {x: 0.9, y: 0.65}
-    AnimationSpeed: 1
-  EnemyMiniBossLook:
-    PixelsPerUnit: 184
-    FeetGapPixels: 24
-    ColliderSize: {x: 0.9, y: 0.95}
-    AnimationSpeed: 0.6
-  EnemyBossLook:
-    PixelsPerUnit: 208
-    FeetGapPixels: 25
-    ColliderSize: {x: 0.9, y: 0.92}
-    AnimationSpeed: 0.45
   EnemyIdleFps: 6
   EnemyWalkFps: 10
   EnemyAttackSeconds: 0.5
@@ -401,7 +807,7 @@ MonoBehaviour:
   - 'Hold E near the base: repair it'
   - 'Hold E near a downed friend: revive them'
   - 'ESC: pause'
-  - 'Goal: survive all 10 waves and defeat the boss'
+  - 'Goal: survive all {0} waves and defeat any boss'
   HowToPlayTitleFontSize: 38
   HowToPlayFontSize: 28
   UiButtonArtScale: 0.3

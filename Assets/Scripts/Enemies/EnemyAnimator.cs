@@ -1,4 +1,5 @@
 using LastWave.Config;
+using LastWave.Network;
 using LastWave.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -25,6 +26,11 @@ namespace LastWave.Enemies
     /// from the idle row's first frame (<see cref="SpriteHitbox"/>, cached across enemies), never per animation frame.
     /// The root scale (boss Size) scales it. It is mirrored only when the facing (flipX) changes. Every machine traces the
     /// same polygon; the server's copy decides bullet hits, contact damage and the base stop.
+    /// </para>
+    /// <para>
+    /// Story 026: the sheet and the look numbers come from the chosen map (<see cref="MatchSetup.CurrentMap"/>), which every
+    /// machine reads from the same synced choice, so one enemy prefab shows each map's own art everywhere. The serialized
+    /// sheets are a fallback for a map with no sheet set. On <see cref="MatchSetup.Changed"/> the kind is re-applied.
     /// </para>
     /// </summary>
     public sealed class EnemyAnimator : NetworkBehaviour
@@ -68,11 +74,18 @@ namespace LastWave.Enemies
             _movingUntil = 0f;
             _lastPosition = transform.position;
             ApplyKind(_enemy.Kind);
+            MatchSetup.Changed += HandleMatchChanged;
+        }
+
+        private void HandleMatchChanged()
+        {
+            if (IsSpawned && _enemy != null) ApplyKind(_enemy.Kind);
         }
 
         /// <summary>On every machine, when the enemy was killed (not on a scene or game cleanup): leaves the death animation behind as a local effect.</summary>
         public override void OnNetworkDespawn()
         {
+            MatchSetup.Changed -= HandleMatchChanged;
             if (_enemy == null || !_enemy.Died || _sheet == null || _renderer == null) return;
 
             var visual = _renderer.transform;
@@ -85,9 +98,11 @@ namespace LastWave.Enemies
         private void ApplyKind(EnemyKind kind)
         {
             _shownKind = kind;
-            var look = _config.GetEnemyLook(kind);
+            var map = MatchSetup.CurrentMap(_config);
+            var look = map.GetEnemyLook(kind);
             _animSpeed = look.AnimationSpeed;
-            Texture2D texture = kind == EnemyKind.Boss ? _bossSheet : kind == EnemyKind.MiniBoss ? _miniBossSheet : _normalSheet;
+            Texture2D texture = map.GetEnemySheet(kind);
+            if (texture == null) texture = kind == EnemyKind.Boss ? _bossSheet : kind == EnemyKind.MiniBoss ? _miniBossSheet : _normalSheet;
             _sheet = SpriteSheet.Get(texture, _config.EnemySheetCellPixels, look.PixelsPerUnit);
 
             // The sprite pivot is the bottom of its cell and the feet sit FeetGapPixels above it; the feet go

@@ -14,7 +14,7 @@ namespace LastWave.Flow
     {
         /// <summary>Not over.</summary>
         None = 0,
-        /// <summary>The boss of the last wave died.</summary>
+        /// <summary>The team won: in Free Play the boss of the last wave died; in a stage the stage's last wave was cleared (story 026; see <see cref="GameOutcome.StageCleared"/> and <see cref="GameOutcome.MapCleared"/>).</summary>
         Win = 1,
         /// <summary>The base reached 0 health.</summary>
         LoseBase = 2,
@@ -102,6 +102,19 @@ namespace LastWave.Flow
 
         /// <summary>How the game ended; <see cref="GameResult.None"/> while it is being played.</summary>
         public GameResult Result => _result;
+
+        /// <summary>
+        /// Story 026: true when the game was won while playing a STAGE (Campaign): the stage's last wave (and its boss, if
+        /// any) was cleared. Story 028 reads it to show the after-stage story and unlock the next stage; a win on the map's
+        /// last stage (<see cref="Network.MatchSetup.Resolve"/>.Stage == stages - 1) is the map's ending. Same on every machine.
+        /// </summary>
+        public bool StageCleared => _result == GameResult.Win && Network.MatchSetup.IsStageMatch(_config ?? GameConfig.Instance);
+
+        /// <summary>
+        /// Story 026: true when the game was won in FREE PLAY: the map's full wave set and its boss were beaten. Story 027
+        /// reads it to unlock the next map. Same on every machine. Exactly one of this and <see cref="StageCleared"/> is true on a win.
+        /// </summary>
+        public bool MapCleared => _result == GameResult.Win && !Network.MatchSetup.IsStageMatch(_config ?? GameConfig.Instance);
 
         /// <summary>Raised on every machine when <see cref="Result"/> changes (new result; None after a restart).</summary>
         public event Action<GameResult> OnOutcomeChanged;

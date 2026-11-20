@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LastWave.Config;
+using LastWave.Network;
 using LastWave.Player;
 using LastWave.UI;
 using Unity.Collections;
@@ -60,6 +61,86 @@ namespace LastWave.Enemies
         }
 
         /// <summary>
+        /// Story 026: the number of waves of a set without building it: the stage's <see cref="StageDefinition.WaveCount"/>,
+        /// or the map's Free Play rows (the config's <see cref="GameConfig.Waves"/> when the map has none). No allocation.
+        /// </summary>
+        /// <param name="config">The game config.</param>
+        /// <param name="map">The chosen map.</param>
+        /// <param name="stage">The chosen stage, or null for Free Play.</param>
+        public static int WaveCount(GameConfig config, MapDefinition map, StageDefinition stage)
+        {
+            if (stage != null) return Mathf.Max(1, stage.WaveCount);
+            if (map != null && map.FreePlayWaves != null && map.FreePlayWaves.Length > 0) return map.FreePlayWaves.Length;
+            return config.Waves.Length;
+        }
+
+        /// <summary>
+        /// Story 026: the waves and bosses a match runs, with the difficulty applied. Free Play (<paramref name="stage"/> null)
+        /// uses the map's <see cref="MapDefinition.FreePlayWaves"/> and <see cref="MapDefinition.FreePlayBosses"/>, or the
+        /// config's <see cref="GameConfig.Waves"/> and <see cref="GameConfig.Bosses"/> when the map has no rows of its own; a
+        /// stage expands its ramp (<see cref="StageDefinition.BuildWaves"/>) and uses its own bosses (wave numbers inside the
+        /// stage). Counts, health, speed and spawn intervals are multiplied (counts and health rounded, never below 1); bosses
+        /// get the health and speed multipliers. All multipliers 1 (Medium) returns the rows' values unchanged. Allocates new
+        /// rows (the config is never modified): call once per run, not per frame.
+        /// </summary>
+        /// <param name="config">The game config.</param>
+        /// <param name="map">The chosen map.</param>
+        /// <param name="stage">The chosen stage, or null for Free Play.</param>
+        /// <param name="difficulty">The chosen difficulty.</param>
+        /// <param name="bosses">The bosses of the set, scaled.</param>
+        public static WaveDefinition[] BuildWaves(GameConfig config, MapDefinition map, StageDefinition stage,
+            DifficultyDefinition difficulty, out BossDefinition[] bosses)
+        {
+            WaveDefinition[] source;
+            BossDefinition[] sourceBosses;
+            if (stage != null)
+            {
+                source = stage.BuildWaves();
+                sourceBosses = stage.Bosses;
+            }
+            else if (map != null && map.FreePlayWaves != null && map.FreePlayWaves.Length > 0)
+            {
+                source = map.FreePlayWaves;
+                sourceBosses = map.FreePlayBosses;
+            }
+            else
+            {
+                source = config.Waves;
+                sourceBosses = config.Bosses;
+            }
+
+            var waves = new WaveDefinition[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                var w = source[i];
+                waves[i] = new WaveDefinition
+                {
+                    Count = Mathf.Max(1, Mathf.RoundToInt(w.Count * difficulty.CountMultiplier)),
+                    Speed = w.Speed * difficulty.SpeedMultiplier,
+                    Health = Mathf.Max(1, Mathf.RoundToInt(w.Health * difficulty.HealthMultiplier)),
+                    Edges = w.Edges,
+                    SpawnInterval = w.SpawnInterval * difficulty.SpawnIntervalMultiplier,
+                };
+            }
+
+            int bossCount = sourceBosses != null ? sourceBosses.Length : 0;
+            bosses = new BossDefinition[bossCount];
+            for (int i = 0; i < bossCount; i++)
+            {
+                var b = sourceBosses[i];
+                if (b == null) continue;
+                bosses[i] = new BossDefinition
+                {
+                    Wave = b.Wave, Kind = b.Kind, Size = b.Size,
+                    Health = Mathf.Max(1, Mathf.RoundToInt(b.Health * difficulty.HealthMultiplier)),
+                    Speed = b.Speed * difficulty.SpeedMultiplier,
+                    PlayerDamage = b.PlayerDamage, BaseDamage = b.BaseDamage, Edge = b.Edge,
+                };
+            }
+            return waves;
+        }
+
+        /// <summary>
         /// The edge for the enemy at <paramref name="enemyIndex"/> (0-based): the set edges in order
         /// Top, Bottom, Left, Right, taken round-robin so every edge gets an equal share.
         /// An empty set counts as all four edges.
@@ -95,7 +176,9 @@ namespace LastWave.Enemies
     }
 
     /// <summary>
-    /// Runs the 10 enemy waves in the Game scene. Scene object, not a NetworkObject: the server (host)
+    /// Runs the enemy waves of the chosen match in the Game scene (story 026: the chosen stage's waves, or the chosen
+    /// map's Free Play set, with the difficulty applied; built by <see cref="WavePlanner.BuildWaves"/> from
+    /// <see cref="MatchSetup"/> each time the runner starts, so Restart replays the same match). Scene object, not a NetworkObject: the server (host)
     /// spawns every enemy and decides when waves start and end; clients never spawn. The current wave
     /// number reaches every machine through a Netcode named message (sent on every change, and on request
     /// when a client's scene finishes loading, so a late joiner is caught up).
@@ -126,6 +209,8 @@ namespace LastWave.Enemies
         private int _wave;   // 0 until wave 1 starts; on every machine
         private int _total;
         private bool _allCleared;
+        private WaveDefinition[] _waves;     // server: the current run's waves (difficulty applied)
+        private BossDefinition[] _bosses;    // server: the current run's bosses
 
         /// <summary>Server only: a wave began (1-based wave number).</summary>
         public event Action<int> OnWaveStarted;
@@ -145,10 +230,13 @@ namespace LastWave.Enemies
         /// <summary>Current wave, 1-based; 0 before wave 1. Same value on every machine (clients: via message).</summary>
         public int CurrentWave => _wave;
 
+        /// <summary>Story 026: number of waves of the chosen set (5 for a stage, 10 for the default Free Play). Same on every machine once the state message arrived.</summary>
+        public int TotalWaves => _total;
+
         private void Start()
         {
             _config = GameConfig.Instance;
-            _total = _config.Waves.Length;
+            _total = WavePlanner.WaveCount(_config, MatchSetup.CurrentMap(_config), MatchSetup.CurrentStage(_config));
 
             if (_baseMarker != null)
             {
@@ -190,8 +278,21 @@ namespace LastWave.Enemies
             if (_network.IsServer) messaging.UnregisterNamedMessageHandler(StateRequestMessage);
         }
 
+        // Server: the chosen match's waves and bosses, read from MatchSetup when a run starts (start and Restart).
+        private void BuildPlan()
+        {
+            var map = MatchSetup.CurrentMap(_config);
+            var stage = MatchSetup.CurrentStage(_config);
+            _waves = WavePlanner.BuildWaves(_config, map, stage, MatchSetup.CurrentDifficulty(_config), out _bosses);
+            _total = _waves.Length;
+            Debug.Log($"WaveManager: {map.DisplayName}, {(stage != null ? stage.DisplayName : "Free Play")}, " +
+                      $"difficulty {MatchSetup.CurrentDifficulty(_config).DisplayName}: {_total} waves.");
+        }
+
         private IEnumerator RunWaves()
         {
+            BuildPlan();
+            BroadcastState(); // the total may differ from what clients guessed
             yield return new WaitForSeconds(_config.FirstWaveDelaySeconds);
 
             for (int wave = 1; wave <= _total; wave++)
@@ -200,10 +301,10 @@ namespace LastWave.Enemies
                 BroadcastState();
                 OnWaveStarted?.Invoke(wave);
 
-                var definition = WavePlanner.GetWave(_config.Waves, wave);
+                var definition = WavePlanner.GetWave(_waves, wave);
 
                 // Story 006: the wave's boss (if any) comes first, then the table's enemies follow as its escorts.
-                var boss = WavePlanner.FindBoss(_config.Bosses, wave);
+                var boss = WavePlanner.FindBoss(_bosses, wave);
                 bool bossEndsGame = boss != null && boss.Kind == EnemyKind.Boss;
                 Enemy bossEnemy = boss != null ? SpawnBoss(boss) : null;
 
@@ -223,14 +324,20 @@ namespace LastWave.Enemies
                 }
 
                 if (bossEndsGame) DespawnEscorts(); // the boss is dead: the team has won, nothing keeps attacking
+                if (bossEndsGame || wave == _total)
+                {
+                    // Story 026: the win is raised BEFORE the last OnWaveCleared, so GameOutcome.IsOver is already true when
+                    // the rest listeners (full heal, respawn, upgrade cards) hear it and they skip the rest. They used to
+                    // detect the last wave from GameConfig.Waves.Length, which is wrong for a 5-wave stage.
+                    _allCleared = true;
+                    BroadcastState();
+                    OnAllWavesCleared?.Invoke();
+                    OnWaveCleared?.Invoke(wave);
+                    yield break;
+                }
                 OnWaveCleared?.Invoke(wave);
-                if (bossEndsGame) break; // win now, even when the config put the boss before the last table row
-                if (wave < _total) yield return new WaitForSeconds(_config.WaveRestSeconds);
+                yield return new WaitForSeconds(_config.WaveRestSeconds);
             }
-
-            _allCleared = true;
-            BroadcastState();
-            OnAllWavesCleared?.Invoke();
         }
 
         /// <summary>

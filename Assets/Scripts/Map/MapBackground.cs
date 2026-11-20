@@ -1,5 +1,6 @@
 using System;
 using LastWave.Config;
+using LastWave.Network;
 using UnityEngine;
 
 namespace LastWave.Map
@@ -7,7 +8,9 @@ namespace LastWave.Map
     /// <summary>
     /// The map picture behind everything (story 015, Brief MVP feature 15). One SpriteRenderer on this object;
     /// the sprite is made in code from the texture, and the object is rescaled whenever the main camera's view changes
-    /// (orthographic size or window shape). <see cref="GameConfig.MapFit"/> picks how:
+    /// (orthographic size or window shape). Story 026: the picture and the fit mode come from the chosen map
+    /// (<see cref="MatchSetup.CurrentMap"/>, <see cref="MapDefinition.Fit"/>), re-applied whenever <see cref="MatchSetup.Changed"/>
+    /// fires, so host and clients show the same map even when the choice arrives after the scene started. The fit:
     /// <list type="bullet">
     /// <item>Stretch (default): X and Y scaled separately (view width / image width, view height / image height), so the
     /// WHOLE picture fills the view exactly, with no bars and no cropping (a 3:2 picture on a 16:9 window is stretched
@@ -22,7 +25,9 @@ namespace LastWave.Map
     {
         private const float PixelsPerUnit = 100f; // only sets the sprite's own size; the fit scale cancels it out
 
-        [SerializeField] private Texture2D _texture;
+        [SerializeField] private Texture2D _texture; // fallback when the chosen map has no background set
+
+        private Texture2D _shownTexture;
 
         private SpriteRenderer _renderer;
         private Camera _camera;
@@ -46,13 +51,37 @@ namespace LastWave.Map
         {
             _renderer = GetComponent<SpriteRenderer>();
             _renderer.sortingOrder = GameConfig.Instance.MapSortingOrder;
-            if (_texture != null)
+            MatchSetup.Changed += ApplyMap;
+            ApplyMap();
+        }
+
+        private void OnDestroy()
+        {
+            MatchSetup.Changed -= ApplyMap;
+        }
+
+        // Story 026: shows the chosen map's picture (once per change, not per frame) and refits.
+        private void ApplyMap()
+        {
+            if (_renderer == null) return;
+            var map = MatchSetup.CurrentMap(GameConfig.Instance);
+            var texture = map.Background != null ? map.Background : _texture;
+            if (texture != _shownTexture)
             {
-                var sprite = Sprite.Create(_texture, new Rect(0f, 0f, _texture.width, _texture.height),
-                    new Vector2(0.5f, 0.5f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
-                sprite.name = _texture.name;
-                _renderer.sprite = sprite;
+                _shownTexture = texture;
+                if (texture != null)
+                {
+                    var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                        new Vector2(0.5f, 0.5f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
+                    sprite.name = texture.name;
+                    _renderer.sprite = sprite;
+                }
+                else
+                {
+                    _renderer.sprite = null;
+                }
             }
+            HasFitted = false; // band fractions may differ: refit and tell the walls even if the view is the same
             Fit();
         }
 
@@ -70,7 +99,7 @@ namespace LastWave.Map
 
             float size = _camera.orthographicSize;
             float aspect = _camera.aspect;
-            MapFitMode mode = GameConfig.Instance.MapFit;
+            MapFitMode mode = MatchSetup.CurrentMap(GameConfig.Instance).Fit;
             if (HasFitted && Mathf.Approximately(size, _lastSize) && Mathf.Approximately(aspect, _lastAspect) && mode == _lastMode) return;
             _lastSize = size;
             _lastAspect = aspect;

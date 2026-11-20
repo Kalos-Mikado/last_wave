@@ -41,6 +41,9 @@ namespace LastWave.Network
         private RoomService _room;
         private string _codeInput = string.Empty;
         private Page _page = Page.Main;
+        private string[] _howToPlayLines;   // story 026: HowToPlayLines with {0} filled; rebuilt only when the wave count or config changes
+        private string[] _howToPlaySource;
+        private int _howToPlayWaves = -1;
         private bool _samplePicks; // story 023 capture flag: cards with fake picks, no room
 
         // Story 023: character-card pictures (first idle frame of each body sheet) and taken-by labels, built once, not per frame.
@@ -439,11 +442,30 @@ namespace LastWave.Network
 
                 case Page.HowToPlay:
                     Label(config, config.HowToPlayTitleText, config.UiTextColor, config.HowToPlayTitleFontSize, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    foreach (var line in config.HowToPlayLines)
+                    foreach (var line in HowToPlayLines(config))
                         Label(config, line, config.UiTextColor, config.HowToPlayFontSize, TextAnchor.MiddleLeft, FontStyle.Normal);
                     if (Button(config, config.MenuBackText)) _page = Page.Main;
                     break;
             }
+        }
+
+        // Story 026: the How to Play lines with {0} replaced by the wave count of the chosen set (Free Play of map 1 when
+        // nothing is chosen). Cached, so OnGUI does not format strings every frame.
+        private string[] HowToPlayLines(GameConfig config)
+        {
+            var source = config.HowToPlayLines ?? new string[0];
+            int waves = LastWave.Enemies.WavePlanner.WaveCount(config, MatchSetup.CurrentMap(config), MatchSetup.CurrentStage(config));
+            if (_howToPlayLines != null && waves == _howToPlayWaves && source == _howToPlaySource) return _howToPlayLines;
+            _howToPlayWaves = waves;
+            _howToPlaySource = source;
+            _howToPlayLines = new string[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                // A line with no placeholder is kept as written; a malformed one is shown raw rather than throwing in OnGUI.
+                try { _howToPlayLines[i] = string.Format(source[i] ?? string.Empty, waves); }
+                catch (System.FormatException) { _howToPlayLines[i] = source[i]; }
+            }
+            return _howToPlayLines;
         }
 
         // Quit closes the player; in the editor Application.Quit is ignored, so play mode is stopped instead.

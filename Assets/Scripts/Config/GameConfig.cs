@@ -123,6 +123,246 @@ namespace LastWave.Config
         public SpawnEdges Edge = SpawnEdges.Top;
     }
 
+    /// <summary>
+    /// Story 026: an explicit wave that replaces the ramp's row for one wave of a stage (see <see cref="StageDefinition.WaveOverrides"/>).
+    /// </summary>
+    [System.Serializable]
+    public sealed class StageWaveOverride
+    {
+        /// <summary>1-based wave number inside the stage that this row replaces.</summary>
+        [Min(1)] public int Wave = 1;
+
+        /// <summary>The wave used instead of the ramp's row.</summary>
+        public WaveDefinition Definition = new WaveDefinition();
+    }
+
+    /// <summary>
+    /// Story 026 (<c>design/game-brief.md</c> Feature 26): one stage of a map. The waves are described by a compact ramp that
+    /// <see cref="BuildWaves"/> expands into <see cref="WaveCount"/> <see cref="WaveDefinition"/> rows: wave n (1-based) gets
+    /// <c>StartCount + CountStep * (n - 1)</c> enemies, <c>StartSpeed + SpeedStep * (n - 1)</c> speed,
+    /// <c>Health + HealthStep * (n - 1)</c> health and <c>SpawnInterval + SpawnIntervalStep * (n - 1)</c> seconds between spawns.
+    /// A <see cref="WaveOverrides"/> row replaces the ramp's row for its wave. Bosses are listed in <see cref="Bosses"/>
+    /// with <see cref="BossDefinition.Wave"/> as the wave number INSIDE this stage. Winning the stage means clearing its last
+    /// wave (and the boss, when that wave has a game-ending <see cref="EnemyKind.Boss"/>).
+    /// </summary>
+    [System.Serializable]
+    public sealed class StageDefinition
+    {
+        /// <summary>Name shown in the stage list (stories 027/028).</summary>
+        public string DisplayName = "Stage 1";
+
+        /// <summary>Number of waves the ramp expands into (brief: 5).</summary>
+        [Min(1)] public int WaveCount = 5;
+
+        /// <summary>Enemies in wave 1 of the ramp.</summary>
+        [Min(1)] public int StartCount = 4;
+
+        /// <summary>Enemies added per wave (may be negative; a wave never has fewer than 1).</summary>
+        public int CountStep = 2;
+
+        /// <summary>Enemy speed in wave 1, world units per second.</summary>
+        [Min(0f)] public float StartSpeed = 1.5f;
+
+        /// <summary>Speed added per wave.</summary>
+        public float SpeedStep = 0.1f;
+
+        /// <summary>Enemy health in wave 1, in points.</summary>
+        [Min(1)] public int Health = 20;
+
+        /// <summary>Health added per wave.</summary>
+        public int HealthStep = 0;
+
+        /// <summary>Seconds between two spawns in wave 1.</summary>
+        [Min(0.05f)] public float SpawnInterval = 1f;
+
+        /// <summary>Seconds added to the spawn interval per wave (negative = faster).</summary>
+        public float SpawnIntervalStep = -0.05f;
+
+        /// <summary>Edges the stage's enemies spawn on (lane layout: the right edge).</summary>
+        public SpawnEdges Edges = SpawnEdges.Right;
+
+        /// <summary>Optional explicit waves that replace the ramp's row for their wave number.</summary>
+        public StageWaveOverride[] WaveOverrides = new StageWaveOverride[0];
+
+        /// <summary>Mini-boss and boss entries; <see cref="BossDefinition.Wave"/> counts waves inside this stage. Stage 3 of a map has a mini-boss in its last wave, stage 5 the map's boss.</summary>
+        public BossDefinition[] Bosses = new BossDefinition[0];
+
+        /// <summary>Story shown before the stage (story 029). Empty and unused for now.</summary>
+        [TextArea] public string StoryBefore = "";
+
+        /// <summary>Story shown after the stage is cleared (story 029). Empty and unused for now.</summary>
+        [TextArea] public string StoryAfter = "";
+
+        /// <summary>Battlefield props placed on the map for this stage (story 030). Empty and unused for now.</summary>
+        public string[] BattlefieldProps = new string[0];
+
+        /// <summary>Special enemies that join this stage (story 031). Empty and unused for now.</summary>
+        public string[] SpecialEnemies = new string[0];
+
+        /// <summary>Expands the ramp (and overrides) into the stage's waves, in order. Allocates; call once per match, not per frame.</summary>
+        public WaveDefinition[] BuildWaves()
+        {
+            int count = Mathf.Max(1, WaveCount);
+            var waves = new WaveDefinition[count];
+            for (int i = 0; i < count; i++)
+            {
+                waves[i] = new WaveDefinition
+                {
+                    Count = Mathf.Max(1, StartCount + CountStep * i),
+                    Speed = Mathf.Max(0f, StartSpeed + SpeedStep * i),
+                    Health = Mathf.Max(1, Health + HealthStep * i),
+                    Edges = Edges,
+                    SpawnInterval = Mathf.Max(0.05f, SpawnInterval + SpawnIntervalStep * i),
+                };
+            }
+            if (WaveOverrides != null)
+            {
+                foreach (var row in WaveOverrides)
+                {
+                    if (row != null && row.Definition != null && row.Wave >= 1 && row.Wave <= count) waves[row.Wave - 1] = row.Definition;
+                }
+            }
+            return waves;
+        }
+    }
+
+    /// <summary>
+    /// Story 026: one difficulty level. Every multiplier is applied to the chosen wave set when a match starts; 1 changes
+    /// nothing, so Medium (all 1) plays exactly the table as written.
+    /// </summary>
+    [System.Serializable]
+    public sealed class DifficultyDefinition
+    {
+        /// <summary>Name shown to players (story 027), e.g. "Medium".</summary>
+        public string DisplayName = "Medium";
+
+        /// <summary>Multiplies enemy health (bosses and mini-bosses too).</summary>
+        [Min(0.05f)] public float HealthMultiplier = 1f;
+
+        /// <summary>Multiplies the enemy count of every wave (bosses are single enemies and are not counted).</summary>
+        [Min(0.05f)] public float CountMultiplier = 1f;
+
+        /// <summary>Multiplies enemy walking speed (bosses and mini-bosses too).</summary>
+        [Min(0.05f)] public float SpeedMultiplier = 1f;
+
+        /// <summary>Multiplies the seconds between two spawns (above 1 = slower spawning).</summary>
+        [Min(0.05f)] public float SpawnIntervalMultiplier = 1f;
+    }
+
+    /// <summary>
+    /// Story 026: everything that belongs to one map: its pictures, the measured numbers that depend on those pictures, its
+    /// Free Play wave set and its stages. A new map is a new entry in <see cref="GameConfig.Maps"/> plus art; either drag the
+    /// textures in or put them at the paths <c>LastWaveSetup</c> fills empty references from
+    /// (<c>Art/Maps/&lt;BackgroundName&gt;.png</c>, <c>Art/Base/&lt;ArtFolder&gt;/base-intact|damaged|destroyed.png</c>,
+    /// <c>Art/Enemies/&lt;ArtFolder&gt;/basic|miniboss|boss.png</c>) and run <c>Last Wave &gt; Build Scenes and Prefabs</c>.
+    /// </summary>
+    [System.Serializable]
+    public sealed class MapDefinition
+    {
+        /// <summary>Name shown to players, e.g. "Jungle Outpost".</summary>
+        public string DisplayName = "Map 1";
+
+        /// <summary>Folder name under <c>Assets/Art/Base</c> and <c>Assets/Art/Enemies</c> that setup fills empty references from, e.g. "Map1".</summary>
+        public string ArtFolder = "Map1";
+
+        /// <summary>File name (no extension) under <c>Assets/Art/Maps</c> that setup fills the background from, e.g. "map1".</summary>
+        public string BackgroundName = "map1";
+
+        /// <summary>Map picture (<c>Art/Maps/map1.png</c>), drawn behind everything.</summary>
+        public Texture2D Background;
+
+        /// <summary>Base picture while healthy. Must be Read/Write (LastWaveSetup sets it): the hitbox is traced from it.</summary>
+        public Texture2D BaseIntact;
+
+        /// <summary>Base picture while damaged. Must be Read/Write.</summary>
+        public Texture2D BaseDamaged;
+
+        /// <summary>Base picture once destroyed. Must be Read/Write.</summary>
+        public Texture2D BaseDestroyed;
+
+        /// <summary>Sheet of a normal enemy (6 x 4 cells: idle, walk, attack, death rows). Must be Read/Write.</summary>
+        public Texture2D EnemyNormalSheet;
+
+        /// <summary>Sheet of this map's mini-boss. Must be Read/Write.</summary>
+        public Texture2D EnemyMiniBossSheet;
+
+        /// <summary>Sheet of this map's boss. Must be Read/Write.</summary>
+        public Texture2D EnemyBossSheet;
+
+        /// <summary>How the map picture fits the camera view (see <see cref="MapFitMode"/>).</summary>
+        public MapFitMode Fit = MapFitMode.Stretch;
+
+        /// <summary>Height of the rock band along the TOP of this picture, as a fraction of its height: the top wall's inner edge sits this far below the picture's top.</summary>
+        [Range(0f, 0.5f)] public float TopBandFraction = 0.094f;
+
+        /// <summary>Height of the rock band along the BOTTOM of this picture, as a fraction of its height.</summary>
+        [Range(0f, 0.5f)] public float BottomBandFraction = 0.11f;
+
+        /// <summary>Thickness of each solid map wall in world units.</summary>
+        [Min(0.1f)] public float WallThickness = 2f;
+
+        /// <summary>Width in image pixels of the intact base outline. With <see cref="GameConfig.BaseWorldWidth"/> it sets the pixels per unit shared by the three base images.</summary>
+        [Min(1f)] public float BaseOutlinePixelWidth = 1215f;
+
+        /// <summary>Row of the lowest outline pixel counted from the image TOP, per state (x intact, y damaged, z destroyed). It becomes the sprite pivot.</summary>
+        public Vector3 BaseOutlineBottomPixels = new Vector3(1074f, 1074f, 1074f);
+
+        /// <summary>Column of the horizontal middle of the outline counted from the image LEFT, per state (x intact, y damaged, z destroyed).</summary>
+        public Vector3 BaseOutlineCenterPixels = new Vector3(626f, 626f, 627f);
+
+        /// <summary>Per state: the image row (from the top) where the base's hitbox stops; the foundation patch below it stays walkable.</summary>
+        public Vector3 BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f);
+
+        /// <summary>Look and hitbox of a normal enemy of this map.</summary>
+        public EnemyLookDefinition NormalLook = new EnemyLookDefinition { PixelsPerUnit = 170f, FeetGapPixels = 43f, ColliderSize = new Vector2(0.9f, 0.65f) };
+
+        /// <summary>Look and hitbox of this map's mini-boss.</summary>
+        public EnemyLookDefinition MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 184f, FeetGapPixels = 24f, ColliderSize = new Vector2(0.9f, 0.95f), AnimationSpeed = 0.6f };
+
+        /// <summary>Look and hitbox of this map's boss.</summary>
+        public EnemyLookDefinition BossLook = new EnemyLookDefinition { PixelsPerUnit = 208f, FeetGapPixels = 25f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.45f };
+
+        /// <summary>Free Play wave set of this map (one row per wave). Empty: <see cref="GameConfig.Waves"/> is used.</summary>
+        public WaveDefinition[] FreePlayWaves = new WaveDefinition[0];
+
+        /// <summary>Free Play mini-boss and boss entries of this map. Empty: <see cref="GameConfig.Bosses"/> is used (only when <see cref="FreePlayWaves"/> is empty too).</summary>
+        public BossDefinition[] FreePlayBosses = new BossDefinition[0];
+
+        /// <summary>The map's stages in order (brief: 5), for Campaign.</summary>
+        public StageDefinition[] Stages = new StageDefinition[0];
+
+        /// <summary>The look and hitbox for an enemy kind on this map.</summary>
+        /// <param name="kind">Enemy kind.</param>
+        public EnemyLookDefinition GetEnemyLook(EnemyKind kind)
+        {
+            switch (kind)
+            {
+                case EnemyKind.MiniBoss: return MiniBossLook;
+                case EnemyKind.Boss: return BossLook;
+                default: return NormalLook;
+            }
+        }
+
+        /// <summary>The enemy sheet for a kind on this map; null when none is set.</summary>
+        /// <param name="kind">Enemy kind.</param>
+        public Texture2D GetEnemySheet(EnemyKind kind)
+        {
+            switch (kind)
+            {
+                case EnemyKind.MiniBoss: return EnemyMiniBossSheet;
+                case EnemyKind.Boss: return EnemyBossSheet;
+                default: return EnemyNormalSheet;
+            }
+        }
+
+        /// <summary>The base picture for a state (0 intact, 1 damaged, 2 destroyed); null when none is set.</summary>
+        /// <param name="state">State index.</param>
+        public Texture2D GetBaseTexture(int state)
+        {
+            return state == 0 ? BaseIntact : state == 1 ? BaseDamaged : BaseDestroyed;
+        }
+    }
+
     /// <summary>What a wave-rest upgrade card improves (story 012). Values are packed one byte each into a network variable: keep fewer than 8 kinds.</summary>
     public enum UpgradeKind : byte
     {
@@ -341,7 +581,9 @@ namespace LastWave.Config
         [Min(8)] public int WaveLabelFontSize = 28;
 
         /// <summary>
-        /// One row per wave, in order; the row count is the number of waves (brief: 10).
+        /// One row per wave, in order; the row count is the number of waves (brief: 10). Story 026: this is the default
+        /// Free Play set, used by every map whose <see cref="MapDefinition.FreePlayWaves"/> is empty (all three by default),
+        /// together with <see cref="Bosses"/>.
         /// Every wave spawns on the right edge (lane layout, story 008); later waves are faster and bigger.
         /// Bullet damage is 10, so Health 20 is two hits.
         /// </summary>
@@ -399,28 +641,9 @@ namespace LastWave.Config
         /// <summary>How wide the base is drawn in the game, in world units (outline width of the intact image; default 3).</summary>
         [Min(0.1f)] public float BaseWorldWidth = 3.2f;
 
-        /// <summary>Width in image pixels of the intact base outline (about 1228 of the 1254 px image). With <see cref="BaseWorldWidth"/> it sets the pixels per unit shared by all three images.</summary>
-        [Min(1f)] public float BaseOutlinePixelWidth = 1215f;
-
-        /// <summary>
-        /// Row of the lowest outline pixel, counted from the TOP of each 1254 px image, per state
-        /// (x = intact, y = damaged, z = destroyed). It becomes the sprite pivot, so the three bases stand on the same
-        /// ground line and do not jump when the state changes.
-        /// </summary>
-        public Vector3 BaseOutlineBottomPixels = new Vector3(1074f, 1074f, 1074f);
-
-        /// <summary>
-        /// Column of the horizontal middle of the outline, counted from the LEFT of each image, per state
-        /// (x = intact, y = damaged, z = destroyed). It becomes the sprite pivot, so the base stays centred on <see cref="BasePosition"/>.
-        /// </summary>
-        public Vector3 BaseOutlineCenterPixels = new Vector3(626f, 626f, 627f);
-
-        /// <summary>
-        /// Per state (x intact, y damaged, z destroyed): the image row, counted from the image top, where the base's
-        /// hitbox stops. Everything below it (the flat dirt-and-grass foundation patch drawn around the base's foot) is
-        /// ground the players can walk on, so it is left out when the outline is traced.
-        /// </summary>
-        public Vector3 BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f);
+        // Story 026: the base outline pixel numbers (width, bottom row, centre column, hitbox cut row) are measured from each
+        // map's base images, so they moved to MapDefinition (BaseOutlinePixelWidth, BaseOutlineBottomPixels,
+        // BaseOutlineCenterPixels, BaseHitboxBottomPixels).
 
         /// <summary>Where the base's ground line (outline bottom) sits, in world units relative to <see cref="BasePosition"/> (default -0.75: the bottom of the old 1.5 unit square).</summary>
         public float BaseGroundOffsetY = -0.75f;
@@ -435,26 +658,8 @@ namespace LastWave.Config
         /// <summary>Sorting order of the map background sprite. Keep it below every other sprite (the base is -1, characters 0).</summary>
         public int MapSortingOrder = -100;
 
-        /// <summary>
-        /// How the map picture fits the camera view. Stretch (default): the whole picture fills the view exactly, stretched
-        /// horizontally at 16:9 (about 18%). Cover: no distortion, the top and bottom are cropped.
-        /// </summary>
-        public MapFitMode MapFit = MapFitMode.Stretch;
-
-        /// <summary>
-        /// Height of the rock band along the TOP of map1.png, as a fraction of the picture's height (0.094). The top wall's
-        /// inner edge sits this far below the top of the displayed picture.
-        /// </summary>
-        [Range(0f, 0.5f)] public float MapTopBandFraction = 0.094f;
-
-        /// <summary>
-        /// Height of the rock band along the BOTTOM of map1.png, as a fraction of the picture's height (0.11). The bottom
-        /// wall's inner edge sits this far above the bottom of the displayed picture.
-        /// </summary>
-        [Range(0f, 0.5f)] public float MapBottomBandFraction = 0.11f;
-
-        /// <summary>Thickness of each solid map wall (top, bottom, left, right), in world units. Thick enough that a player never tunnels through.</summary>
-        [Min(0.1f)] public float MapWallThickness = 2f;
+        // Story 026: how the picture fits the view, the rock band fractions and the wall thickness depend on each map's
+        // picture, so they moved to MapDefinition (Fit, TopBandFraction, BottomBandFraction, WallThickness).
 
         /// <summary>
         /// Outline simplification for the base hitbox polygons (Ramer-Douglas-Peucker tolerance, world units): an outline
@@ -670,6 +875,114 @@ namespace LastWave.Config
             new BossDefinition { Wave = 5,  Kind = EnemyKind.MiniBoss, Size = 2f, Health = 300,  Speed = 0.8f, PlayerDamage = 20, BaseDamage = 25, Edge = SpawnEdges.Right },
             new BossDefinition { Wave = 10, Kind = EnemyKind.Boss,     Size = 3f, Health = 1000, Speed = 0.7f, PlayerDamage = 35, BaseDamage = 50, Edge = SpawnEdges.Right },
         };
+
+        // ---- Story 026: maps, stages, Free Play and difficulty (design/game-brief.md Features 26-28) ----
+        // Like the earlier blocks, these defaults apply when an older GameConfig.asset lacks the fields; LastWaveSetup then
+        // writes them into the asset and fills the empty texture references from each map's ArtFolder / BackgroundName.
+
+        /// <summary>
+        /// The maps, in order (brief: 3). Each holds its pictures, its measured look numbers, its Free Play set and its stages.
+        /// Map 1 carries exactly the numbers the game used before story 026. Adding a map is data only: a new entry plus art.
+        /// </summary>
+        public MapDefinition[] Maps = DefaultMaps();
+
+        /// <summary>
+        /// Difficulty levels (brief: Easy, Medium, Hard). Medium is all 1, which is the wave tables as written (the game as it
+        /// was before story 026). Easy and Hard numbers are first guesses for the designer to tune.
+        /// </summary>
+        public DifficultyDefinition[] Difficulties =
+        {
+            new DifficultyDefinition { DisplayName = "Easy",   HealthMultiplier = 0.75f, CountMultiplier = 0.75f, SpeedMultiplier = 0.85f, SpawnIntervalMultiplier = 1.15f },
+            new DifficultyDefinition { DisplayName = "Medium", HealthMultiplier = 1f,    CountMultiplier = 1f,    SpeedMultiplier = 1f,    SpawnIntervalMultiplier = 1f },
+            new DifficultyDefinition { DisplayName = "Hard",   HealthMultiplier = 1.35f, CountMultiplier = 1.35f, SpeedMultiplier = 1.15f, SpawnIntervalMultiplier = 0.85f },
+        };
+
+        /// <summary>Index into <see cref="Difficulties"/> used when nothing is chosen (Medium).</summary>
+        [Min(0)] public int DefaultDifficultyIndex = 1;
+
+        // The three default maps. Map 1 is the pre-026 game; maps 2 and 3 use numbers measured from their art
+        // (LastWaveSetup.MeasureMapArt) and harder stage ramps.
+        private static MapDefinition[] DefaultMaps()
+        {
+            return new[]
+            {
+                new MapDefinition
+                {
+                    DisplayName = "Jungle Outpost", ArtFolder = "Map1", BackgroundName = "map1",
+                    Stages = DefaultStages(1f, 0f, 0, 1f, 1f),
+                },
+                new MapDefinition
+                {
+                    DisplayName = "Frozen Pass", ArtFolder = "Map2", BackgroundName = "map2",
+                    TopBandFraction = 0.094f, BottomBandFraction = 0.116f,
+                    BaseOutlinePixelWidth = 1217f,
+                    BaseOutlineBottomPixels = new Vector3(1075f, 1075f, 1073f),
+                    BaseOutlineCenterPixels = new Vector3(627f, 626f, 626f),
+                    BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f),
+                    NormalLook = new EnemyLookDefinition { PixelsPerUnit = 185f, FeetGapPixels = 46f, ColliderSize = new Vector2(0.9f, 0.6f) },
+                    MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 21f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.6f },
+                    BossLook = new EnemyLookDefinition { PixelsPerUnit = 228f, FeetGapPixels = 42f, ColliderSize = new Vector2(0.9f, 0.65f), AnimationSpeed = 0.45f },
+                    Stages = DefaultStages(1.25f, 0.2f, 10, 1.5f, 1.25f),
+                },
+                new MapDefinition
+                {
+                    DisplayName = "Ember Wastes", ArtFolder = "Map3", BackgroundName = "map3",
+                    TopBandFraction = 0.098f, BottomBandFraction = 0.116f,
+                    BaseOutlinePixelWidth = 1218f,
+                    BaseOutlineBottomPixels = new Vector3(1074f, 1074f, 1075f),
+                    BaseOutlineCenterPixels = new Vector3(626f, 627f, 627f),
+                    BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f),
+                    NormalLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 54f, ColliderSize = new Vector2(0.9f, 0.53f) },
+                    MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 178f, FeetGapPixels = 29f, ColliderSize = new Vector2(0.9f, 1.03f), AnimationSpeed = 0.6f },
+                    BossLook = new EnemyLookDefinition { PixelsPerUnit = 230f, FeetGapPixels = 26f, ColliderSize = new Vector2(0.9f, 0.82f), AnimationSpeed = 0.45f },
+                    Stages = DefaultStages(1.5f, 0.4f, 20, 2f, 1.5f),
+                },
+            };
+        }
+
+        // Five stages of a map. The rows are map 1 (stage 1 is about today's waves 1-4, stage 5 ends near today's wave 8);
+        // a harder map scales the counts, adds speed and health, and scales boss health and damage.
+        private static StageDefinition[] DefaultStages(float countScale, float speedAdd, int healthAdd, float bossHealthScale, float damageScale)
+        {
+            // start count, count step, start speed, speed step, health, spawn interval, interval step
+            float[,] rows =
+            {
+                { 4,  2, 1.5f, 0.1f, 20, 1.0f, -0.05f },
+                { 6,  2, 1.6f, 0.1f, 20, 0.9f, -0.05f },
+                { 8,  2, 1.7f, 0.1f, 30, 0.8f, -0.05f },
+                { 10, 3, 1.9f, 0.1f, 30, 0.7f, -0.04f },
+                { 12, 3, 2.1f, 0.1f, 40, 0.6f, -0.03f },
+            };
+            var stages = new StageDefinition[5];
+            for (int s = 0; s < 5; s++)
+            {
+                var stage = new StageDefinition
+                {
+                    DisplayName = $"Stage {s + 1}",
+                    StartCount = Mathf.Max(1, Mathf.RoundToInt(rows[s, 0] * countScale)),
+                    CountStep = Mathf.Max(1, Mathf.RoundToInt(rows[s, 1] * countScale)),
+                    StartSpeed = rows[s, 2] + speedAdd,
+                    SpeedStep = rows[s, 3],
+                    Health = (int)rows[s, 4] + healthAdd,
+                    SpawnInterval = rows[s, 5],
+                    SpawnIntervalStep = rows[s, 6],
+                };
+                if (s == 2)
+                {
+                    stage.Bosses = new[] { new BossDefinition { Wave = 5, Kind = EnemyKind.MiniBoss, Size = 2f,
+                        Health = Mathf.RoundToInt(300 * bossHealthScale), Speed = 0.8f + speedAdd * 0.5f,
+                        PlayerDamage = Mathf.RoundToInt(20 * damageScale), BaseDamage = Mathf.RoundToInt(25 * damageScale), Edge = SpawnEdges.Right } };
+                }
+                else if (s == 4)
+                {
+                    stage.Bosses = new[] { new BossDefinition { Wave = 5, Kind = EnemyKind.Boss, Size = 3f,
+                        Health = Mathf.RoundToInt(1000 * bossHealthScale), Speed = 0.7f + speedAdd * 0.5f,
+                        PlayerDamage = Mathf.RoundToInt(35 * damageScale), BaseDamage = Mathf.RoundToInt(50 * damageScale), Edge = SpawnEdges.Right } };
+                }
+                stages[s] = stage;
+            }
+            return stages;
+        }
 
         /// <summary>Name shown on the health bar of a <see cref="EnemyKind.MiniBoss"/>.</summary>
         public string MiniBossLabel = "Mini-boss";
@@ -986,23 +1299,8 @@ namespace LastWave.Config
         /// <summary>Width and height of one cell in the enemy sheets, in pixels (the sheets are 6 x 4 cells: idle, walk, attack, death rows).</summary>
         [Min(1)] public int EnemySheetCellPixels = 256;
 
-        /// <summary>Look and hitbox of a normal enemy (basic.png). Body about 172 x 127 px, so 170 px per unit is 1.0 x 0.75 units.</summary>
-        public EnemyLookDefinition EnemyNormalLook = new EnemyLookDefinition
-        {
-            PixelsPerUnit = 170f, FeetGapPixels = 43f, ColliderSize = new Vector2(0.9f, 0.65f),
-        };
-
-        /// <summary>Look and hitbox of a mini-boss (miniboss.png). Body about 184 x 192 px, so 184 px per unit is 1.0 x 1.04 units at size 1.</summary>
-        public EnemyLookDefinition EnemyMiniBossLook = new EnemyLookDefinition
-        {
-            PixelsPerUnit = 184f, FeetGapPixels = 24f, ColliderSize = new Vector2(0.9f, 0.95f), AnimationSpeed = 0.6f,
-        };
-
-        /// <summary>Look and hitbox of the boss (boss.png). Body about 208 x 208 px, so 208 px per unit is 1.0 x 1.0 units at size 1.</summary>
-        public EnemyLookDefinition EnemyBossLook = new EnemyLookDefinition
-        {
-            PixelsPerUnit = 208f, FeetGapPixels = 25f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.45f,
-        };
+        // Story 026: the per-kind enemy looks (pixels per unit, feet gap, collider size, animation speed) are measured from each
+        // map's sheets, so they moved to MapDefinition (NormalLook, MiniBossLook, BossLook).
 
         /// <summary>Frames per second of the enemy idle loop.</summary>
         [Min(0f)] public float EnemyIdleFps = 6f;
@@ -1175,7 +1473,7 @@ namespace LastWave.Config
         /// <summary>Story 022: title at the top of the How to Play panel.</summary>
         public string HowToPlayTitleText = "How to Play";
 
-        /// <summary>Story 022: How to Play lines, one row each, top to bottom (a long line wraps and its row grows).</summary>
+        /// <summary>Story 022: How to Play lines, one row each, top to bottom (a long line wraps and its row grows). Story 026: <c>{0}</c> in a line is replaced by the number of waves of the chosen set (Free Play of the chosen map by default).</summary>
         public string[] HowToPlayLines =
         {
             "WASD: move",
@@ -1184,7 +1482,7 @@ namespace LastWave.Config
             "Hold E near the base: repair it",
             "Hold E near a downed friend: revive them",
             "ESC: pause",
-            "Goal: survive all 10 waves and defeat the boss",
+            "Goal: survive all {0} waves and defeat any boss",
         };
 
         /// <summary>Story 022: font size of the How to Play title, in reference pixels.</summary>
@@ -1515,15 +1813,11 @@ namespace LastWave.Config
         /// <summary>Story 021: tint multiplied on an art-only button (checkbox, arrow) while the mouse is NOT over it; on hover it is drawn untinted, so it lights up.</summary>
         public Color UiImageButtonIdleTint = new Color(0.82f, 0.82f, 0.82f, 1f);
 
-        /// <summary>The look and hitbox for an enemy kind.</summary>
+        /// <summary>The look and hitbox for an enemy kind on the map of the current match (story 026; map 1 when no match is chosen).</summary>
+        /// <param name="kind">Enemy kind.</param>
         public EnemyLookDefinition GetEnemyLook(EnemyKind kind)
         {
-            switch (kind)
-            {
-                case EnemyKind.MiniBoss: return EnemyMiniBossLook;
-                case EnemyKind.Boss: return EnemyBossLook;
-                default: return EnemyNormalLook;
-            }
+            return Network.MatchSetup.CurrentMap(this).GetEnemyLook(kind);
         }
 
         /// <summary>

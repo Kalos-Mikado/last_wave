@@ -1,5 +1,6 @@
 using System;
 using LastWave.Config;
+using LastWave.Network;
 using LastWave.UI;
 using LastWave.Player;
 using Unity.Collections;
@@ -57,6 +58,8 @@ namespace LastWave.Base
     /// Netcode named message (sent when the value changes, and on request when a client's scene finishes
     /// loading, so a late joiner is caught up). The host receives its own message through loopback.
     /// Brief MVP feature 4; values come from <see cref="GameConfig"/>.
+    /// Story 026: the three pictures and the outline/hitbox pixel numbers come from the chosen map
+    /// (<see cref="MatchSetup.CurrentMap"/>); on <see cref="MatchSetup.Changed"/> the sprites and traced hitboxes are rebuilt.
     /// </summary>
     /// <example>
     /// <code>
@@ -71,7 +74,7 @@ namespace LastWave.Base
 
         [SerializeField] private SpriteRenderer _renderer;
 
-        /// <summary>The base images in state order: intact, damaged, destroyed (set by LastWaveSetup).</summary>
+        /// <summary>Fallback base images in state order (intact, damaged, destroyed), used only when the chosen map has none set (set by LastWaveSetup).</summary>
         [SerializeField] private Texture2D[] _textures = new Texture2D[3];
 
         private Sprite[] _sprites;
@@ -79,6 +82,7 @@ namespace LastWave.Base
         private PolygonCollider2D _collider;     // static (no Rigidbody2D): players stop at the art, enemies stop at its edge
         private int _shownLook = -1;
         private GameConfig _config;
+        private MapDefinition _map;  // story 026: the map whose pictures and numbers are applied
         private NetworkManager _network;
         private float _health;      // server only: exact value
         private int _shown;         // every machine: whole points, same everywhere
@@ -123,9 +127,8 @@ namespace LastWave.Base
                 _renderer.transform.localPosition = new Vector3(0f, _config.BaseGroundOffsetY, 0f);
             }
             _collider = GetComponent<PolygonCollider2D>();
-            // Story 015: trace all three outlines now, so a state change mid-game never stalls on an outline trace.
-            for (int i = 0; i < 3; i++) GetHitbox(i);
-            ApplyLook();
+            ApplyMap();
+            MatchSetup.Changed += ApplyMap;
 
             _network = NetworkManager.Singleton;
             if (_network == null || !_network.IsListening)
@@ -151,6 +154,7 @@ namespace LastWave.Base
 
         private void OnDestroy()
         {
+            MatchSetup.Changed -= ApplyMap;
             // During shutdown the messaging manager may already be gone.
             var messaging = _network != null ? _network.CustomMessagingManager : null;
             if (messaging == null) return;
@@ -246,6 +250,20 @@ namespace LastWave.Base
             if (destroyed && !wasDestroyed) OnBaseDestroyed?.Invoke();
         }
 
+        // Story 026: (re)builds the sprites and hitboxes from the chosen map. Does nothing when the map did not change.
+        private void ApplyMap()
+        {
+            var map = MatchSetup.CurrentMap(_config);
+            if (map == _map) return;
+            _map = map;
+            _sprites = null;
+            _hitboxes = null;
+            _shownLook = -1;
+            // Story 015: trace all three outlines now, so a state change mid-game never stalls on an outline trace.
+            for (int i = 0; i < 3; i++) GetHitbox(i);
+            ApplyLook();
+        }
+
         // Story 015: the image follows the shown health (same on every machine): intact, damaged, destroyed.
         private void ApplyLook()
         {
@@ -275,7 +293,7 @@ namespace LastWave.Base
             // patch below it stays walkable. The pivot is kept at the same image point, so the traced shape lands
             // exactly where the drawn base is.
             Texture2D texture = sprite.texture;
-            float cutRow = Mathf.Clamp(_config.BaseHitboxBottomPixels[index], 1f, texture.height); // from the image top
+            float cutRow = Mathf.Clamp(_map.BaseHitboxBottomPixels[index], 1f, texture.height); // from the image top
             var cutRect = new Rect(0f, texture.height - cutRow, texture.width, cutRow);
             Vector2 pivotPixels = sprite.pivot - new Vector2(0f, cutRect.y);                      // same image point
             var hitboxSprite = Sprite.Create(texture, cutRect,
@@ -295,11 +313,12 @@ namespace LastWave.Base
             if (_sprites == null) _sprites = new Sprite[3];
             if (_sprites[index] != null) return _sprites[index];
 
-            Texture2D texture = _textures[index];
+            Texture2D texture = _map.GetBaseTexture(index);
+            if (texture == null) texture = _textures[index];
             if (texture == null) return null;
-            float ppu = _config.BaseOutlinePixelWidth / Mathf.Max(0.01f, _config.BaseWorldWidth);
-            float bottomRow = _config.BaseOutlineBottomPixels[index];   // counted from the image top
-            float centreColumn = _config.BaseOutlineCenterPixels[index];
+            float ppu = _map.BaseOutlinePixelWidth / Mathf.Max(0.01f, _config.BaseWorldWidth);
+            float bottomRow = _map.BaseOutlineBottomPixels[index];   // counted from the image top
+            float centreColumn = _map.BaseOutlineCenterPixels[index];
             var pivot = new Vector2(centreColumn / texture.width, (texture.height - bottomRow) / texture.height);
             var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), pivot, ppu, 0, SpriteMeshType.FullRect);
             sprite.name = texture.name;

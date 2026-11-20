@@ -108,6 +108,7 @@ namespace LastWave.EditorTools
             foreach (var path in BaseTexturePaths) EnsureReadable(path);
             AssignUiArt(config);
             AssignCharacterArt(config);
+            AssignMapArt(config);
             SetGameIcon();
             var bulletPrefab = BuildBulletPrefab(material);
             var prefabList = RegisterNetworkPrefab(bulletPrefab);
@@ -118,6 +119,7 @@ namespace LastWave.EditorTools
             var selectionObject = new GameObject("CharacterSelection");
             selectionObject.AddComponent<NetworkObject>();
             selectionObject.AddComponent<CharacterSelection>();
+            selectionObject.AddComponent<MatchSetup>(); // story 026: the chosen map/stage/difficulty rides on the same session object
             var selectionPrefab = SaveNetworkPrefab(selectionObject, CharacterSelectionPrefabPath);
             RegisterNetworkPrefab(selectionPrefab);
             var networkManagerPrefab = BuildNetworkManagerPrefab(playerPrefab, prefabList, selectionPrefab.GetComponent<CharacterSelection>());
@@ -224,6 +226,40 @@ namespace LastWave.EditorTools
                 set.SheetB = FillCharacterTexture(set, set.SheetB, $"{folder}/player-b-{set.ArtFolder}.png", whiteB);
             }
             EditorUtility.SetDirty(config);
+        }
+
+        // Story 026: fills each map's EMPTY texture references from its ArtFolder / BackgroundName (a reference set by hand is
+        // kept; a map added in the asset is filled too) and makes the base images and enemy sheets Read/Write, because
+        // their hitboxes are traced at runtime. A missing file is a warning: the scene's map-1 pictures are the fallback.
+        private static void AssignMapArt(GameConfig config)
+        {
+            if (config.Maps == null) return;
+            foreach (var map in config.Maps)
+            {
+                if (map == null) continue;
+                map.Background = FillMapTexture(map, map.Background, $"Assets/Art/Maps/{map.BackgroundName}.png", false);
+                string baseFolder = $"Assets/Art/Base/{map.ArtFolder}";
+                map.BaseIntact = FillMapTexture(map, map.BaseIntact, $"{baseFolder}/base-intact.png", true);
+                map.BaseDamaged = FillMapTexture(map, map.BaseDamaged, $"{baseFolder}/base-damaged.png", true);
+                map.BaseDestroyed = FillMapTexture(map, map.BaseDestroyed, $"{baseFolder}/base-destroyed.png", true);
+                string enemyFolder = $"Assets/Art/Enemies/{map.ArtFolder}";
+                map.EnemyNormalSheet = FillMapTexture(map, map.EnemyNormalSheet, $"{enemyFolder}/basic.png", true);
+                map.EnemyMiniBossSheet = FillMapTexture(map, map.EnemyMiniBossSheet, $"{enemyFolder}/miniboss.png", true);
+                map.EnemyBossSheet = FillMapTexture(map, map.EnemyBossSheet, $"{enemyFolder}/boss.png", true);
+            }
+            EditorUtility.SetDirty(config);
+        }
+
+        private static Texture2D FillMapTexture(MapDefinition map, Texture2D current, string path, bool readable)
+        {
+            string assetPath = current != null ? AssetDatabase.GetAssetPath(current) : path;
+            if (!(AssetImporter.GetAtPath(assetPath) is TextureImporter))
+            {
+                Debug.LogWarning($"LastWaveSetup: map '{map.DisplayName}' has no {path}; the map-1 picture is used instead.");
+                return current;
+            }
+            if (readable) EnsureReadable(assetPath);
+            return current != null ? current : LoadTexture(path);
         }
 
         private static Texture2D FillCharacterTexture(CharacterDefinition set, Texture2D current, string path, Texture2D white)
@@ -486,6 +522,196 @@ namespace LastWave.EditorTools
             File.WriteAllBytes(file, outTex.EncodeToPNG());
             Object.DestroyImmediate(outTex);
             Debug.Log($"ColourPreview: wrote {Path.GetFullPath(file)} (columns: {string.Join(", ", sets.ConvertAll(x => x.name))}).");
+        }
+
+        /// <summary>
+        /// Story 026 part D: logs the opaque bounds of every map's base images and enemy sheets (read straight from the PNG
+        /// files, so it works on non-readable textures), which the per-map numbers in <see cref="GameConfig.Maps"/> come from.
+        /// Base images: size, outline box (left, right, top, bottom row from the image top, centre column) and the outline
+        /// width per row near the foot, to find where the building ends and the foundation patch starts. Enemy sheets: for
+        /// each of the 6 idle/walk frames the body box inside its 256 px cell. Run it with
+        /// <c>-executeMethod LastWave.EditorTools.LastWaveSetup.MeasureMapArt</c>.
+        /// </summary>
+        [MenuItem("Last Wave/Measure Map Art")]
+        public static void MeasureMapArt()
+        {
+            for (int m = 1; m <= 3; m++)
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var name in new[] { "base-intact", "base-damaged", "base-destroyed" })
+                {
+                    var px = LoadPixels($"Assets/Art/Base/Map{m}/{name}.png", out int w, out int h);
+                    GetBounds(px, w, h, 0, 0, w, h, out int l, out int r, out int t, out int b);
+                    sb.AppendLine($"MAP{m} {name} size {w}x{h} box l{l} r{r} top{t} bottom{b} centreCol {(l + r) / 2} outlineW {r - l + 1}");
+                    var widths = new System.Text.StringBuilder("   rowWidth(from bottom up, every 15): ");
+                    for (int row = b; row > b - 330 && row > t; row -= 15)
+                    {
+                        GetBounds(px, w, h, 0, h - 1 - row, w, 1, out int rl, out int rr, out int _, out int _);
+                        widths.Append($"{row}:{(rr >= rl ? rr - rl + 1 : 0)} ");
+                    }
+                    sb.AppendLine(widths.ToString());
+                }
+                foreach (var name in new[] { "basic", "miniboss", "boss" })
+                {
+                    var px = LoadPixels($"Assets/Art/Enemies/Map{m}/{name}.png", out int w, out int h);
+                    sb.AppendLine($"MAP{m} enemy {name} sheet {w}x{h}");
+                    for (int row = 0; row < 2; row++)
+                    {
+                        var line = new System.Text.StringBuilder($"   row{row}: ");
+                        for (int c = 0; c < 6; c++)
+                        {
+                            GetBounds(px, w, h, c * 256, (h - 256 * (row + 1)), 256, 256, out int l, out int r, out int t, out int b);
+                            // t, b are rows counted from the cell top; feet gap = 255 - b
+                            line.Append($"[w{r - l + 1} h{b - t + 1} gap{255 - b}] ");
+                        }
+                        sb.AppendLine(line.ToString());
+                    }
+                }
+                Debug.Log("MeasureMapArt\n" + sb);
+            }
+        }
+
+        /// <summary>
+        /// Story 026 part D offline check: one panel per map in <see cref="GameConfig.Maps"/>, stacked top to bottom. Each panel
+        /// is the 16:9 camera view (12 units high, Stretch fit) with the map picture, the wall inner edges (red lines), the
+        /// intact base at <see cref="GameConfig.BasePosition"/> with its hitbox cut row (yellow), and a basic enemy (size 1),
+        /// a mini-boss (size 2) and a boss (size 3) on the lane, each with its feet line (cyan), using the same placement math
+        /// as BaseHealth and EnemyAnimator. Written to <c>production/qa/evidence/story-026-maps-and-stages-data/offline-maps.png</c>.
+        /// </summary>
+        [MenuItem("Last Wave/Preview Maps")]
+        public static void PreviewMaps()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigPath);
+            const int panelW = 1152, panelH = 648;
+            const float viewH = 12f, viewW = viewH * panelW / panelH;
+            const float ppu = panelH / viewH;
+            int maps = config.Maps.Length;
+            var canvas = new Color32[panelW * panelH * maps];
+            int canvasH = panelH * maps;
+
+            for (int m = 0; m < maps; m++)
+            {
+                var map = config.Maps[m];
+                int y0 = (maps - 1 - m) * panelH; // map 1 at the top of the picture
+                // Background, stretched to the view.
+                var bg = ReadPixelsForPreview(map.Background);
+                for (int y = 0; y < panelH; y++)
+                    for (int x = 0; x < panelW; x++)
+                    {
+                        int sx = x * map.Background.width / panelW, sy = y * map.Background.height / panelH;
+                        canvas[(y0 + y) * panelW + x] = bg[sy * map.Background.width + sx];
+                    }
+
+                // Walls: inner edges of the top and bottom bands.
+                HLine(canvas, panelW, y0, Mathf.RoundToInt(panelH * (1f - map.TopBandFraction)), new Color32(255, 40, 40, 255));
+                HLine(canvas, panelW, y0, Mathf.RoundToInt(panelH * map.BottomBandFraction), new Color32(255, 40, 40, 255));
+
+                // Base: pivot (centre column, bottom row) at BasePosition + ground offset.
+                var baseTex = map.BaseIntact;
+                var basePx = baseTex.GetPixels32();
+                float basePpu = map.BaseOutlinePixelWidth / config.BaseWorldWidth;
+                Vector2 basePivotWorld = config.BasePosition + new Vector2(0f, config.BaseGroundOffsetY);
+                Vector2 basePivotPx = new Vector2(map.BaseOutlineCenterPixels.x, baseTex.height - map.BaseOutlineBottomPixels.x);
+                DrawSprite(canvas, panelW, panelH, y0, basePx, baseTex.width, new RectInt(0, 0, baseTex.width, baseTex.height),
+                    basePivotPx, ToCanvas(basePivotWorld, viewW, viewH, ppu), ppu / basePpu);
+                float cutY = basePivotWorld.y + (map.BaseOutlineBottomPixels.x - map.BaseHitboxBottomPixels.x) / basePpu;
+                HLine(canvas, panelW, y0, Mathf.RoundToInt(ToCanvas(new Vector2(0f, cutY), viewW, viewH, ppu).y), new Color32(255, 230, 0, 255),
+                    Mathf.RoundToInt(ToCanvas(basePivotWorld, viewW, viewH, ppu).x - config.BaseWorldWidth * 0.5f * ppu),
+                    Mathf.RoundToInt(ToCanvas(basePivotWorld, viewW, viewH, ppu).x + config.BaseWorldWidth * 0.5f * ppu));
+
+                // Enemies on the lane: idle frame 1, pivot = cell bottom centre, placed like EnemyAnimator.ApplyKind.
+                var kinds = new[] { EnemyKind.Normal, EnemyKind.MiniBoss, EnemyKind.Boss };
+                var sizes = new[] { 1f, 2f, 3f };
+                var xs = new[] { -1f, 2.5f, 6.5f };
+                for (int k = 0; k < 3; k++)
+                {
+                    var sheet = map.GetEnemySheet(kinds[k]);
+                    var look = map.GetEnemyLook(kinds[k]);
+                    int cell = config.EnemySheetCellPixels;
+                    var cellRect = new RectInt(0, sheet.height - cell, cell, cell);
+                    Vector2 centre = new Vector2(xs[k], 0f);
+                    float visualY = (-look.ColliderSize.y * 0.5f - look.FeetGapPixels / look.PixelsPerUnit) * sizes[k];
+                    DrawSprite(canvas, panelW, panelH, y0, sheet.GetPixels32(), sheet.width, cellRect, new Vector2(cell * 0.5f, 0f),
+                        ToCanvas(centre + new Vector2(0f, visualY), viewW, viewH, ppu), ppu * sizes[k] / look.PixelsPerUnit);
+                    float feetY = ToCanvas(centre + new Vector2(0f, -look.ColliderSize.y * 0.5f * sizes[k]), viewW, viewH, ppu).y;
+                    float halfW = look.ColliderSize.x * 0.5f * sizes[k] * ppu;
+                    float cx = ToCanvas(centre, viewW, viewH, ppu).x;
+                    HLine(canvas, panelW, y0, Mathf.RoundToInt(feetY), new Color32(0, 230, 255, 255), Mathf.RoundToInt(cx - halfW), Mathf.RoundToInt(cx + halfW));
+                }
+            }
+
+            var output = new Texture2D(panelW, canvasH, TextureFormat.RGBA32, false);
+            output.SetPixels32(canvas);
+            output.Apply();
+            const string folder = "../production/qa/evidence/story-026-maps-and-stages-data";
+            Directory.CreateDirectory(folder);
+            string file = Path.Combine(folder, "offline-maps.png");
+            File.WriteAllBytes(file, output.EncodeToPNG());
+            Object.DestroyImmediate(output);
+            Debug.Log($"LastWaveSetup: wrote {Path.GetFullPath(file)}");
+        }
+
+        private static Vector2 ToCanvas(Vector2 world, float viewW, float viewH, float ppu)
+        {
+            return new Vector2((world.x + viewW * 0.5f) * ppu, (world.y + viewH * 0.5f) * ppu);
+        }
+
+        // Draws src (a rect of a bottom-up pixel array) with its pivot (pixels from the rect's bottom-left) at a canvas point, scaled.
+        private static void DrawSprite(Color32[] canvas, int cw, int ch, int y0, Color32[] src, int sw, RectInt rect,
+            Vector2 pivot, Vector2 at, float scale)
+        {
+            int xMin = Mathf.FloorToInt(at.x - pivot.x * scale), xMax = Mathf.CeilToInt(at.x + (rect.width - pivot.x) * scale);
+            int yMin = Mathf.FloorToInt(at.y - pivot.y * scale), yMax = Mathf.CeilToInt(at.y + (rect.height - pivot.y) * scale);
+            for (int y = Mathf.Max(0, yMin); y < Mathf.Min(ch, yMax); y++)
+                for (int x = Mathf.Max(0, xMin); x < Mathf.Min(cw, xMax); x++)
+                {
+                    int sx = Mathf.FloorToInt((x - at.x) / scale + pivot.x), sy = Mathf.FloorToInt((y - at.y) / scale + pivot.y);
+                    if (sx < 0 || sy < 0 || sx >= rect.width || sy >= rect.height) continue;
+                    var c = src[(rect.y + sy) * sw + rect.x + sx];
+                    if (c.a == 0) continue;
+                    int i = (y0 + y) * cw + x;
+                    canvas[i] = Over(canvas[i], c);
+                }
+        }
+
+        private static void HLine(Color32[] canvas, int cw, int y0, int y, Color32 colour, int x0 = 0, int x1 = int.MaxValue)
+        {
+            for (int t = 0; t < 2; t++)
+            {
+                int row = y + t;
+                if (row < 0 || (y0 + row) * cw >= canvas.Length) continue;
+                for (int x = Mathf.Max(0, x0); x < Mathf.Min(cw, x1); x++) canvas[(y0 + row) * cw + x] = colour;
+            }
+        }
+
+        private static Color32[] LoadPixels(string assetPath, out int width, out int height)
+        {
+            // The IMPORTED texture, not the file: ArtKeyColorImporter turns the magenta/cyan key background transparent on import.
+            EnsureReadable(assetPath);
+            var texture = LoadTexture(assetPath);
+            width = texture.width;
+            height = texture.height;
+            return texture.GetPixels32();
+        }
+
+        // Opaque (alpha above 40) box inside a pixel rectangle given from the BOTTOM-left of the pixel array (GetPixels32
+        // order); results are columns and rows counted from the rectangle's TOP-left.
+        private static void GetBounds(Color32[] px, int w, int h, int x0, int y0, int rw, int rh,
+            out int left, out int right, out int top, out int bottom)
+        {
+            left = int.MaxValue; right = -1; top = int.MaxValue; bottom = -1;
+            for (int y = 0; y < rh; y++)
+            {
+                for (int x = 0; x < rw; x++)
+                {
+                    if (px[(y0 + y) * w + x0 + x].a <= 40) continue;
+                    int fromTop = rh - 1 - y;
+                    if (x < left) left = x;
+                    if (x > right) right = x;
+                    if (fromTop < top) top = fromTop;
+                    if (fromTop > bottom) bottom = fromTop;
+                }
+            }
         }
 
         // Pixels of any texture, readable or not: a non-readable one is copied through the GPU (editor preview only).
