@@ -203,6 +203,22 @@ namespace LastWave.Enemies
         [SerializeField] private Transform _basePoint;
         [SerializeField] private SpriteRenderer _baseMarker;
 
+        /// <summary>
+        /// Test aid (story 034, set by ScreenshotOnArg from <c>--swarm</c>): when above 0, every wave spawns this many enemies
+        /// (boss escorts included) one tenth of a second apart. 0 in a normal run.
+        /// </summary>
+        public static int DebugSwarmCount;
+
+        /// <summary>Test aid (story 034, <c>--start-wave</c>): the 1-based wave the runner starts at; 0 or 1 is a normal start.</summary>
+        public static int DebugStartWave;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            DebugSwarmCount = 0; // domain reload is off in the editor
+            DebugStartWave = 0;
+        }
+
         private readonly List<Enemy> _alive = new List<Enemy>();
         private GameConfig _config;
         private NetworkManager _network;
@@ -295,13 +311,18 @@ namespace LastWave.Enemies
             BroadcastState(); // the total may differ from what clients guessed
             yield return new WaitForSeconds(_config.FirstWaveDelaySeconds);
 
-            for (int wave = 1; wave <= _total; wave++)
+            for (int wave = Mathf.Clamp(DebugStartWave, 1, _total); wave <= _total; wave++)
             {
                 _wave = wave;
                 BroadcastState();
                 OnWaveStarted?.Invoke(wave);
 
                 var definition = WavePlanner.GetWave(_waves, wave);
+                if (DebugSwarmCount > 0)
+                {
+                    definition = new WaveDefinition { Count = DebugSwarmCount, Speed = definition.Speed, Health = definition.Health,
+                        Edges = definition.Edges, SpawnInterval = 0.1f };
+                }
 
                 // Story 006: the wave's boss (if any) comes first, then the table's enemies follow as its escorts.
                 var boss = WavePlanner.FindBoss(_bosses, wave);

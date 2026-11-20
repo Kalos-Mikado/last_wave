@@ -43,6 +43,17 @@ namespace LastWave.Enemies
         private bool _canChase;     // server: false for a boss kind unless the config allows it
         private readonly Dictionary<PlayerLife, float> _playerNextHit = new Dictionary<PlayerLife, float>(); // server
 
+        // Story 034 (server). Spawned enemies on the server, for the enemy-enemy separation. A latch: once this enemy has
+        // reached the base it never looks at players again. _queueGap and _queueVelocity are a snapshot every enemy takes in
+        // LateUpdate (gap to the base hitbox and velocity), so the queue order compares values from the same moment.
+        private static readonly List<Enemy> ServerEnemies = new List<Enemy>();
+        private bool _attackedBase;
+        private float _queueGap = float.MaxValue; // newly spawned: behind everyone until its first snapshot
+        private Vector2 _queueVelocity;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ServerEnemies.Clear(); // domain reload is off in the editor
+
         // Story 006. Kind and size are written once by the server so every machine draws a boss the same way
         // (the prefab's NetworkTransform does not sync scale). The shown health pair is written ONLY for boss
         // kinds, so the many normal enemies cost no extra traffic; clients read it for the boss bar.
@@ -64,6 +75,17 @@ namespace LastWave.Enemies
         private readonly NetworkVariable<bool> _attacking = new NetworkVariable<bool>(
             false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private float _attackUntil; // server
+
+        // Story 034: while a player holds this enemy up (or a chasing enemy stands touching its player), the server turns it
+        // to face that player: +1 right, -1 left, 0 = face the way it moves (EnemyAnimator). Written only on change.
+        private readonly NetworkVariable<sbyte> _face = new NetworkVariable<sbyte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>
+        /// Story 034: +1 or -1 while the enemy stands fighting a player on its right or left (it must face them, even one
+        /// behind it); 0 when it should face the way it moves. Synced from the server to every machine.
+        /// </summary>
+        public int FaceOverride => _face.Value;
         private bool _died;         // every machine: set by DiedRpc (and by the server) just before the despawn of a kill
 
         /// <summary>Health left on the server; 0 on a client (use <see cref="ShownHealth"/> for a boss).</summary>
@@ -104,6 +126,10 @@ namespace LastWave.Enemies
             _baseScale = transform.localScale;
             _kind.OnValueChanged += HandleKindOrSizeChanged;
             _size.OnValueChanged += HandleSizeChanged;
+            if (IsServer && !ServerEnemies.Contains(this)) ServerEnemies.Add(this);
+            _attackedBase = false;
+            _queueGap = float.MaxValue;
+            _queueVelocity = Vector2.zero;
             ApplyLook(); // a client may already hold the synced kind and size; the server launches after spawning
         }
 
@@ -113,6 +139,7 @@ namespace LastWave.Enemies
             _kind.OnValueChanged -= HandleKindOrSizeChanged;
             _size.OnValueChanged -= HandleSizeChanged;
             BossList.Remove(this);
+            ServerEnemies.Remove(this);
         }
 
         private void HandleKindOrSizeChanged(byte previous, byte current) => ApplyLook();
@@ -215,31 +242,54 @@ namespace LastWave.Enemies
 
             UpdateChaseTarget();
 
-            Vector2 toTarget;
-            bool atTarget;
-            bool atBase = false;
-            if (_chased != null)
+            // Hit timers stay here (story 004/005); the movement is in FixedUpdate (story 034).
+            Vector2 toBase = (Vector2)_target.position - _body.position;
+            bool atBase = IsAtBase(toBase);
+            if (atBase) _attackedBase = true; // from now on players are ignored until this enemy dies
+
+            HitBase(atBase && _chased == null); // the base is not hit while chasing
+            if (!_attackedBase) HitPlayers();
+            SyncAttackFlag();
+        }
+
+        // Story 034: the walk is set once per physics step, so the separation tests see the bodies where physics put them.
+        private void FixedUpdate()
+        {
+            if (!IsServer || !IsSpawned || _target == null || _body == null) return;
+
+            Vector2 toBase = (Vector2)_target.position - _body.position;
+            Vector2 velocity;
+            if (_chased != null && _chasedCollider != null && _collider != null)
             {
                 // Chasing a player: walk until the colliders are in contact (the same test HitPlayers uses for
                 // damage), then hold still. The enemy body is kinematic, so nothing else would stop it: without this
                 // it would walk onto the player's centre and jitter, or shove a dynamic player around.
-                // The base is not hit while chasing.
                 bool touching = InContact(_collider.Distance(_chasedCollider), GameConfig.Instance.EnemyContactRange);
                 Vector2 toPlayer = (Vector2)_chased.transform.position - _body.position;
-                _body.linearVelocity = touching ? Vector2.zero : KeepOutOfBase(toPlayer.normalized * _speed);
+                velocity = touching ? Vector2.zero : toPlayer.normalized * _speed;
+                SetFace(touching ? toPlayer.x : 0f);
             }
             else
             {
                 // Stay put once at the base's edge; otherwise walk straight at its centre. Story 015: the edge is the real
                 // gap between the two polygon hitboxes; a step that overlaps a little gives a negative gap, still a stop.
-                Vector2 toBase = (Vector2)_target.position - _body.position;
-                atBase = IsAtBase(toBase);
-                _body.linearVelocity = atBase ? Vector2.zero : KeepOutOfBase(toBase.normalized * _speed);
+                // Story 034: a standing player touching it also stops the walk (and is hit by HitPlayers).
+                // Any side counts: a player touching it from behind stops it too, and it turns round to fight them.
+                bool atBase = IsAtBase(toBase);
+                float playerSide = 0f;
+                bool blocked = !atBase && IsBlockedByPlayer(out playerSide);
+                velocity = atBase || blocked ? Vector2.zero : toBase.normalized * _speed;
+                SetFace(blocked ? playerSide : 0f);
             }
+            _body.linearVelocity = KeepOutOfBase(KeepOutOfEnemies(velocity));
+        }
 
-            HitBase(atBase);
-            HitPlayers();
-            SyncAttackFlag();
+        // Story 034: every enemy snapshots its queue place at the same point of the frame (after all Updates).
+        private void LateUpdate()
+        {
+            if (!IsServer || !IsSpawned || _target == null || _body == null) return;
+            _queueGap = BaseGap((Vector2)_target.position - _body.position);
+            _queueVelocity = _body.linearVelocity;
         }
 
         // Story 015: enemies are kinematic, so colliders never stop them. Any move (walking to the base or chasing a player
@@ -265,6 +315,127 @@ namespace LastWave.Enemies
             if (into < 0f) velocity -= into * outward;               // drop the part heading into the base
             if (gap.distance < 0f) velocity += outward * _speed;     // overlapping already: step back out
             return velocity;
+        }
+
+        // Story 034: gap between this enemy's hitbox and the base's (centre distance when the base has no usable collider).
+        private float BaseGap(Vector2 toBase)
+        {
+            if (_baseCollider != null && _baseCollider.enabled && _collider != null && _collider.enabled)
+            {
+                ColliderDistance2D gap = _collider.Distance(_baseCollider);
+                if (gap.isValid) return gap.distance;
+            }
+            return toBase.magnitude;
+        }
+
+        // Story 034: true when a standing player touches this enemy on any side; playerSide is that player's x offset, so the
+        // enemy can turn to face them (one touching it from behind makes it stop and turn round). A player who steps away
+        // or goes down stops blocking at once and the enemy walks on to the base.
+        private bool IsBlockedByPlayer(out float playerSide)
+        {
+            playerSide = 0f;
+            if (_collider == null || !_collider.enabled) return false;
+            var config = GameConfig.Instance;
+            var players = PlayerLife.All;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var life = players[i];
+                if (life == null || !life.IsStanding) continue;
+                var body = life.BodyCollider;
+                if (body == null || !body.enabled) continue;
+                ColliderDistance2D gap = _collider.Distance(body);
+                if (!InContact(gap, config.EnemyContactRange)) continue;
+                playerSide = life.transform.position.x - _body.position.x;
+                return true;
+            }
+            return false;
+        }
+
+        // Story 034: faces the side given by the sign of side (a player almost straight above or below keeps the current
+        // facing), or hands the facing back to the movement when side is exactly 0.
+        private void SetFace(float side)
+        {
+            sbyte face = side > 0.01f ? (sbyte)1 : side < -0.01f ? (sbyte)-1 : side == 0f ? (sbyte)0 : _face.Value;
+            if (_face.Value != face) _face.Value = face;
+        }
+
+        // Story 034: enemies are kinematic, so they would pass through each other. An enemy yields to every enemy ahead of it
+        // in the queue (IsAhead): it loses the part of its move heading into that enemy, unless that enemy is moving away
+        // from it at least as fast as it would close the gap (a column then follows instead of spreading sideways). An enemy
+        // already overlapping one ahead is pushed out. When held up it also slides sideways at EnemySidestepSpeed (its own
+        // fixed side, by id), but only when the pulls from the enemies holding it agree (sum above EnemySidestepMinPull)
+        // and no enemy already stands on that side. Enemies behind never hold it up.
+        private Vector2 KeepOutOfEnemies(Vector2 velocity)
+        {
+            if (_collider == null || !_collider.enabled) return velocity;
+            var config = GameConfig.Instance;
+            float margin = config.EnemySeparationGap;
+            Bounds mine = _collider.bounds;
+            mine.Expand(margin * 2f);
+            Vector2 slide = Vector2.zero;
+            for (int i = 0; i < ServerEnemies.Count; i++)
+            {
+                var other = ServerEnemies[i];
+                if (!TryGetNeighbour(other, mine, margin, out ColliderDistance2D gap, out Vector2 outward)) continue;
+                if (!IsAhead(other, margin)) continue;
+
+                float into = Vector2.Dot(velocity, outward);
+                float awaySpeed = Vector2.Dot(other._queueVelocity, -outward); // how fast the one ahead pulls away from this one
+                if (into < 0f && awaySpeed < -into)
+                {
+                    velocity -= into * outward;
+                    Vector2 side = new Vector2(-outward.y, outward.x);
+                    slide += NetworkObjectId % 2 == 0 ? side : -side;
+                }
+                if (gap.distance < 0f) velocity += outward * _speed; // overlapping already: step back out
+            }
+
+            if (slide.magnitude > config.EnemySidestepMinPull)
+            {
+                Vector2 step = slide.normalized;
+                if (!SideTaken(step, mine, margin, config.EnemySidestepClearCos)) velocity += step * config.EnemySidestepSpeed;
+            }
+            return velocity;
+        }
+
+        // Story 034: queue order from the LateUpdate snapshot. Gaps are compared in steps of EnemySeparationGap (two gaps in
+        // the same step are a tie, broken by network id). Comparing steps, not "within the gap of each other", keeps the
+        // order total: three enemies can never each be ahead of the next one in a circle.
+        private bool IsAhead(Enemy other, float margin)
+        {
+            float step = Mathf.Max(margin, 0.001f);
+            long mineStep = (long)Mathf.Floor(Mathf.Min(_queueGap, 1e6f) / step);
+            long otherStep = (long)Mathf.Floor(Mathf.Min(other._queueGap, 1e6f) / step);
+            if (otherStep != mineStep) return otherStep < mineStep;
+            return other.NetworkObjectId < NetworkObjectId;
+        }
+
+        // Story 034: another spawned enemy within the separation gap, with the unit direction from it to this enemy.
+        private bool TryGetNeighbour(Enemy other, Bounds mine, float margin, out ColliderDistance2D gap, out Vector2 outward)
+        {
+            gap = default;
+            outward = Vector2.zero;
+            if (other == this || other == null || !other._collider || !other._collider.enabled || !other.IsSpawned) return false;
+            if (!mine.Intersects(other._collider.bounds)) return false;
+            gap = _collider.Distance(other._collider);
+            if (!gap.isValid || gap.distance > margin) return false;
+
+            // From the centres when the shapes overlap (the closest points then say nothing about the side).
+            outward = gap.distance > 0.001f ? gap.pointA - gap.pointB : _body.position - (Vector2)other._collider.bounds.center;
+            if (outward.sqrMagnitude < 1e-6f) outward = Vector2.up; // exactly on top: any direction splits them
+            outward.Normalize();
+            return true;
+        }
+
+        // Story 034: true when an enemy (ahead or behind) within the separation gap stands in the sidestep direction.
+        private bool SideTaken(Vector2 step, Bounds mine, float margin, float clearCos)
+        {
+            for (int i = 0; i < ServerEnemies.Count; i++)
+            {
+                if (!TryGetNeighbour(ServerEnemies[i], mine, margin, out _, out Vector2 outward)) continue;
+                if (Vector2.Dot(step, -outward) > clearCos) return true;
+            }
+            return false;
         }
 
         // Story 015: at the base when the gap between this enemy's hitbox and the base's is at most EnemyStopDistance.
@@ -300,7 +471,7 @@ namespace LastWave.Enemies
         // lasts until that player is not standing or is beyond GiveUpRange. No allocation (plain loop, squared distances).
         private void UpdateChaseTarget()
         {
-            if (!_canChase)
+            if (!_canChase || _attackedBase) // story 034: an enemy that reached the base ignores players
             {
                 SetChased(null);
                 return;

@@ -860,6 +860,30 @@ namespace LastWave.Config
         /// </summary>
         [Min(0f)] public float EnemyContactRange = 0.05f;
 
+        /// <summary>
+        /// Story 034: the gap, in world units, an enemy keeps from any enemy closer to the base than itself. Enemies never
+        /// walk through each other: the one behind stops or slides along the one in front at this gap (guessed: 0.05).
+        /// </summary>
+        [Min(0f)] public float EnemySeparationGap = 0.05f;
+
+        /// <summary>
+        /// Story 034: sideways speed, in world units per second, of an enemy held up by the enemy in front of it, so it
+        /// goes round to find free space at the base instead of waiting for ever (guessed: 0.8).
+        /// </summary>
+        [Min(0f)] public float EnemySidestepSpeed = 0.8f;
+
+        /// <summary>
+        /// Story 034: an enemy sidesteps only when the sideways pulls of the enemies holding it up add up to more than this
+        /// (each pull has length 1; when left and right pulls nearly cancel it waits instead of darting off) (guessed: 0.5).
+        /// </summary>
+        [Min(0f)] public float EnemySidestepMinPull = 0.5f;
+
+        /// <summary>
+        /// Story 034: an enemy does not sidestep when another enemy within <see cref="EnemySeparationGap"/> lies in the
+        /// sidestep direction: cosine of the angle between the two above which that side counts as taken (0.5 = within 60 degrees) (guessed: 0.5).
+        /// </summary>
+        [Range(-1f, 1f)] public float EnemySidestepClearCos = 0.5f;
+
         // ---- Story 006: mini-boss and boss ----
         // Like the earlier blocks, these defaults apply when an older GameConfig.asset lacks the fields.
         // Every number is a first guess for the designer to tune (the brief only says bigger, tougher, with escorts).

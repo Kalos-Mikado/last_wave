@@ -34,6 +34,10 @@ public class ScreenshotOnArg : MonoBehaviour
         // Story 026: --map 1-3 --stage 1-5|free --difficulty easy|medium|hard picks the match the host plays (applied by the
         // host's MatchSetup when its session starts; a client ignores it). Stories 027/028 add the real menus.
         ReadMatchArgs();
+        // Story 034: --swarm <count> makes every wave spawn <count> enemies (0.1 s apart); --start-wave <n> starts the host's
+        // waves at wave n (the boss of that wave comes with it). Both are host-side and absent in a normal run.
+        if (int.TryParse(Arg("--swarm"), out int swarm) && swarm > 0) LastWave.Enemies.WaveManager.DebugSwarmCount = swarm;
+        if (int.TryParse(Arg("--start-wave"), out int startWave) && startWave > 1) LastWave.Enemies.WaveManager.DebugStartWave = startWave;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

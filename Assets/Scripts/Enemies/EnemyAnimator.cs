@@ -179,7 +179,11 @@ namespace LastWave.Enemies
                 {
                     _movingUntil = now + _config.EnemyWalkStopDelaySeconds; // short hold: physics steps and interpolation jitter must not flicker
                 }
-                if (Mathf.Abs(delta.x) / dt > _config.EnemyFacingMinSpeed)
+                if (_enemy.FaceOverride != 0)
+                {
+                    _renderer.flipX = _enemy.FaceOverride < 0; // story 034: standing and fighting a player, face them
+                }
+                else if (Mathf.Abs(delta.x) / dt > _config.EnemyFacingMinSpeed)
                 {
                     _renderer.flipX = delta.x < 0f; // the art faces right; standing still keeps the last facing
                 }
