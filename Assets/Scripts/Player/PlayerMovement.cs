@@ -83,6 +83,7 @@ namespace LastWave.Player
             _body = GetComponent<Rigidbody2D>();
             _repair = GetComponent<PlayerRepair>();
             _life = GetComponent<PlayerLife>();
+            ClearKnockback();
 
             // The body sprite is drawn by PlayerAnimator; its colour (and the downed dimming) is set by PlayerLife.
 
@@ -97,6 +98,33 @@ namespace LastWave.Player
             }
         }
 
+        // Story 031: a shove from a Charger. Movement is owner-authoritative, so the server asks the owner (KnockbackRpc) and the
+        // owner drives its own body at the shove velocity until the time is up; the NetworkTransform shows it to everyone.
+        private Vector2 _knockVelocity;
+        private float _knockUntil;
+
+        /// <summary>
+        /// Server to the owning client (the host for its own player): shoves this player along <paramref name="direction"/> by
+        /// about <paramref name="distance"/> world units at <paramref name="speed"/>. Input is ignored while it lasts; walls still stop the body.
+        /// </summary>
+        /// <param name="direction">Direction of the shove (normalised by the receiver).</param>
+        /// <param name="distance">How far to shove, in world units.</param>
+        /// <param name="speed">Shove speed in world units per second.</param>
+        [Rpc(SendTo.Owner)]
+        public void KnockbackRpc(Vector2 direction, float distance, float speed)
+        {
+            if (speed <= 0f || direction == Vector2.zero) return;
+            _knockVelocity = direction.normalized * speed;
+            _knockUntil = Time.time + distance / speed;
+        }
+
+        /// <summary>Cancels a shove in progress (called on respawn and Restart so a player is never shoved right after a reset).</summary>
+        public void ClearKnockback()
+        {
+            _knockUntil = 0f;
+            _knockVelocity = Vector2.zero;
+        }
+
         private void Update()
         {
             if (!IsSpawned || !IsOwner) return;
@@ -108,6 +136,7 @@ namespace LastWave.Player
                 // Frozen, not only stopped: enemies are kinematic and would otherwise shove a downed player away.
                 _body.constraints = RigidbodyConstraints2D.FreezeAll;
                 _body.linearVelocity = Vector2.zero;
+                ClearKnockback(); // a downed player is not carried on by an old shove
                 return;
             }
             _body.constraints = RigidbodyConstraints2D.FreezeRotation;
@@ -115,6 +144,12 @@ namespace LastWave.Player
             // Story 024: the pause menu or Setting screen is open: no aim change, no input; the player just stands still.
             bool blocked = UI.PauseMenu.GameplayBlocked;
             if (!blocked) UpdateAim();
+
+            if (Time.time < _knockUntil)
+            {
+                _body.linearVelocity = _knockVelocity; // shoved: no walking until it ends
+                return;
+            }
 
             var keyboard = Keyboard.current;
             var direction = Vector2.zero;

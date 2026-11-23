@@ -37,6 +37,10 @@ public class ScreenshotOnArg : MonoBehaviour
         // waves at wave n (the boss of that wave comes with it). Both are host-side and absent in a normal run.
         if (int.TryParse(Arg("--swarm"), out int swarm) && swarm > 0) LastWave.Enemies.WaveManager.DebugSwarmCount = swarm;
         if (int.TryParse(Arg("--start-wave"), out int startWave) && startWave > 1) LastWave.Enemies.WaveManager.DebugStartWave = startWave;
+        // Story 031: --spawn <charger|spitter|bomber|brute>[:count] makes the host's first wave only that special kind (count
+        // default 3). Combine with --start-wave and --swarm (the swarm still applies to the later waves). Needs the map to have a
+        // row for the kind (map 1 does). Absent in a normal run.
+        ReadSpawnArg();
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);
@@ -59,6 +63,22 @@ public class ScreenshotOnArg : MonoBehaviour
             if (choice.Difficulty < 0) Debug.LogWarning($"--difficulty {difficulty}: not a difficulty name in GameConfig; ignored.");
         }
         LastWave.Network.MatchSetup.CommandLineChoice = choice;
+    }
+
+    // Story 031: parses --spawn kind[:count]; an unknown kind is a warning and ignored.
+    static void ReadSpawnArg()
+    {
+        string value = Arg("--spawn");
+        if (value == null) return;
+        string[] parts = value.Split(':');
+        if (!System.Enum.TryParse(parts[0].Trim(), true, out LastWave.Config.EnemyKind kind) || !LastWave.Config.EnemyKinds.IsSpecial(kind))
+        {
+            Debug.LogWarning($"--spawn {value}: expected charger|spitter|bomber|brute[:count]; ignored.");
+            return;
+        }
+        int count = parts.Length > 1 && int.TryParse(parts[1], out int c) && c > 0 ? c : 3;
+        LastWave.Enemies.WaveManager.DebugSpawnKind = kind;
+        LastWave.Enemies.WaveManager.DebugSpawnCount = count;
     }
 
     static string Arg(string name)

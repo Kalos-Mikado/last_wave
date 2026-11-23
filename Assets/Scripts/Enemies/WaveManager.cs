@@ -110,6 +110,7 @@ namespace LastWave.Enemies
                     Health = Mathf.Max(1, Mathf.RoundToInt(w.Health * difficulty.HealthMultiplier)),
                     Edges = w.Edges,
                     SpawnInterval = w.SpawnInterval * difficulty.SpawnIntervalMultiplier,
+                    Specials = ScaleSpecials(w.Specials, difficulty.CountMultiplier),
                 };
             }
 
@@ -128,6 +129,20 @@ namespace LastWave.Enemies
                 };
             }
             return waves;
+        }
+
+        // Story 031: the special entries with their counts multiplied like the normal count (rounded, an entry with a count
+        // above 0 stays at least 1). A new array; the config is never modified.
+        private static SpecialSpawn[] ScaleSpecials(SpecialSpawn[] source, float countMultiplier)
+        {
+            if (source == null) return new SpecialSpawn[0];
+            var scaled = new SpecialSpawn[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                int count = source[i].Count <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(source[i].Count * countMultiplier));
+                scaled[i] = new SpecialSpawn { Kind = source[i].Kind, Count = count };
+            }
+            return scaled;
         }
 
         /// <summary>
@@ -202,11 +217,19 @@ namespace LastWave.Enemies
         /// <summary>Test aid (story 034, <c>--start-wave</c>): the 1-based wave the runner starts at; 0 or 1 is a normal start.</summary>
         public static int DebugStartWave;
 
+        /// <summary>Test aid (story 031, <c>--spawn kind[:count]</c>): a special kind that makes the first wave of the run consist of only that kind. Normal = off.</summary>
+        public static EnemyKind DebugSpawnKind;
+
+        /// <summary>Test aid (story 031): how many of <see cref="DebugSpawnKind"/> the first wave has.</summary>
+        public static int DebugSpawnCount;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             DebugSwarmCount = 0; // domain reload is off in the editor
             DebugStartWave = 0;
+            DebugSpawnKind = EnemyKind.Normal;
+            DebugSpawnCount = 0;
         }
 
         private readonly List<Enemy> _alive = new List<Enemy>();
@@ -310,19 +333,27 @@ namespace LastWave.Enemies
                 if (DebugSwarmCount > 0)
                 {
                     definition = new WaveDefinition { Count = DebugSwarmCount, Speed = definition.Speed, Health = definition.Health,
-                        Edges = definition.Edges, SpawnInterval = 0.1f };
+                        Edges = definition.Edges, SpawnInterval = 0.1f, Specials = definition.Specials };
                 }
+                // Test aid (--spawn): the first wave of this run is only the chosen special kind.
+                if (DebugSpawnKind.IsSpecial() && wave == Mathf.Clamp(DebugStartWave, 1, _total))
+                {
+                    definition = new WaveDefinition { Count = 0, Speed = definition.Speed, Health = definition.Health,
+                        Edges = definition.Edges, SpawnInterval = 0.5f,
+                        Specials = new[] { new SpecialSpawn { Kind = DebugSpawnKind, Count = Mathf.Max(1, DebugSpawnCount) } } };
+                }
+                var order = BuildSpawnOrder(definition);
 
                 // Story 006: the wave's boss (if any) comes first, then the table's enemies follow as its escorts.
                 var boss = WavePlanner.FindBoss(_bosses, wave);
                 bool bossEndsGame = boss != null && boss.Kind == EnemyKind.Boss;
                 Enemy bossEnemy = boss != null ? SpawnBoss(boss) : null;
 
-                for (int i = 0; i < definition.Count; i++)
+                for (int i = 0; i < order.Count; i++)
                 {
                     if (bossEndsGame && IsGone(bossEnemy)) break; // boss already dead: no more escorts
-                    SpawnEnemy(definition, i);
-                    if (i < definition.Count - 1) yield return new WaitForSeconds(definition.SpawnInterval);
+                    SpawnEnemy(definition, i, order[i]);
+                    if (i < order.Count - 1) yield return new WaitForSeconds(definition.SpawnInterval);
                 }
 
                 // Dead or despawned (destroyed objects compare equal to null).
@@ -359,6 +390,7 @@ namespace LastWave.Enemies
             if (_network == null || !_network.IsListening || !_network.IsServer) return;
             StopAllCoroutines();
             DespawnEscorts(); // despawns everything in _alive: not only escorts, whatever is still alive
+            Acid.ServerDespawnAll(); // story 031: acid still in flight goes too
         }
 
         /// <summary>
@@ -377,10 +409,35 @@ namespace LastWave.Enemies
 
         private static bool IsGone(Enemy enemy) => enemy == null || !enemy.IsSpawned;
 
-        private void SpawnEnemy(WaveDefinition definition, int index)
+        // Story 031: the kind of every enemy of a wave in spawn order: the normal ones, with each special inserted at a random
+        // place so they come mixed in. A special the chosen map has no row for is left out.
+        private List<EnemyKind> BuildSpawnOrder(WaveDefinition definition)
+        {
+            var order = new List<EnemyKind>(definition.Count);
+            for (int i = 0; i < definition.Count; i++) order.Add(EnemyKind.Normal);
+            if (definition.Specials == null) return order;
+            foreach (var spawn in definition.Specials)
+            {
+                if (spawn == null || _config.GetSpecial(spawn.Kind) == null) continue;
+                for (int i = 0; i < spawn.Count; i++) order.Insert(UnityEngine.Random.Range(0, order.Count + 1), spawn.Kind);
+            }
+            return order;
+        }
+
+        private void SpawnEnemy(WaveDefinition definition, int index, EnemyKind kind)
         {
             var edge = WavePlanner.EdgeForSpawn(definition.Edges, index);
-            SpawnAt(edge, UnityEngine.Random.Range(-1f, 1f), definition.Speed, definition.Health);
+            float along = UnityEngine.Random.Range(-1f, 1f);
+            if (!kind.IsSpecial())
+            {
+                SpawnAt(edge, along, definition.Speed, definition.Health);
+                return;
+            }
+            // A special: its own speed, health and damage from the map row, with the difficulty's health and speed multipliers.
+            var row = _config.GetSpecial(kind);
+            var difficulty = MatchSetup.CurrentDifficulty(_config);
+            SpawnAt(edge, along, row.Speed * difficulty.SpeedMultiplier,
+                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier)), kind, 1f, row.PlayerDamage, row.BaseDamage);
         }
 
         // Same enemy prefab as every wave enemy; only the numbers differ.

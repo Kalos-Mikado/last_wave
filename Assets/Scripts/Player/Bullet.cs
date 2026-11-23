@@ -39,6 +39,9 @@ namespace LastWave.Player
         [SerializeField] private Texture2D _impactTexture; // bullet-impact.png: spark frames in the top row of a 4 x 4 grid
 
         private SpriteRenderer _renderer;
+        private Rigidbody2D _body;
+
+        private void Awake() => _body = GetComponent<Rigidbody2D>();
 
         /// <summary>
         /// Sets the look on every machine: bullet.png, no tint. The sprite points right and the spawn rotation
@@ -79,7 +82,7 @@ namespace LastWave.Player
             var config = GameConfig.Instance;
             ShooterClientId = shooterClientId;
             _damage = damage;
-            GetComponent<Rigidbody2D>().linearVelocity = direction * config.BulletSpeed;
+            _body.linearVelocity = direction * config.BulletSpeed;
             _despawnTime = Time.time + config.BulletLifetime;
         }
 
@@ -104,7 +107,8 @@ namespace LastWave.Player
             if (enemy != null)
             {
                 HitRpc(transform.position); // story 014: the spark, before the damage and despawns below
-                enemy.TakeDamage(Damage);
+                // Story 031: the direction lets a Brute take less damage from a front hit.
+                enemy.TakeBulletDamage(Damage, _body.linearVelocity);
             }
 
             // An enemy (damaged above) or anything else solid (the base): the bullet ends.

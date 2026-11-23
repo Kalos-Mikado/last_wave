@@ -51,8 +51,31 @@ namespace LastWave.Enemies
         private float _queueGap = float.MaxValue; // newly spawned: behind everyone until its first snapshot
         private Vector2 _queueVelocity;
 
+        // Story 031 (server). The special kind's numbers (cached in Launch; null for other kinds), set by the editor setup
+        // (the acid prefab a Spitter spits), and the timers of the Charger stun, the Spitter's next glob and the Bomber's one blast.
+        [SerializeField] private Acid _acidPrefab;
+        private SpecialEnemyDefinition _special;
+        private float _stunUntil;
+        private float _nextSpit;
+        private bool _exploded;
+        private bool _spitHasTarget;     // Spitter: a target was found in the last physics step
+        private Vector2 _spitPoint;      // Spitter: where it aims (the player's centre, or the base's nearest point)
+        private float _spitDistance;     // Spitter: distance from here to _spitPoint
+        private static readonly List<Enemy> ExplosionBuffer = new List<Enemy>(); // enemies in reach of a blast (the list changes while they die)
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => ServerEnemies.Clear(); // domain reload is off in the editor
+        private static void ResetStatics()
+        {
+            ServerEnemies.Clear(); // domain reload is off in the editor
+            ExplosionBuffer.Clear();
+            PendingBlasts.Clear();
+            _blasting = false;
+        }
+
+        // A blast that kills another Bomber does not set it off inside its own loop: that Bomber waits here (dead, still spawned)
+        // and explodes after the current blast has finished, so the shared ExplosionBuffer is never refilled in the middle of a loop.
+        private static readonly List<Enemy> PendingBlasts = new List<Enemy>();
+        private static bool _blasting;
 
         // Story 006. Kind and size are written once by the server so every machine draws a boss the same way
         // (the prefab's NetworkTransform does not sync scale). The shown health pair is written ONLY for boss
@@ -151,7 +174,8 @@ namespace LastWave.Enemies
         {
             transform.localScale = new Vector3(_baseScale.x * _size.Value, _baseScale.y * _size.Value, _baseScale.z);
             // Story 015: the polygon hitbox is traced from the kind's sprite by EnemyAnimator (the scale above grows it with Size).
-            if (Kind != EnemyKind.Normal && !BossList.Contains(this)) BossList.Add(this);
+            // Story 031: only the mini-boss and boss get the big bar; the special kinds have none, like normal enemies.
+            if (Kind.IsBoss() && !BossList.Contains(this)) BossList.Add(this);
         }
 
         /// <summary>
@@ -179,7 +203,13 @@ namespace LastWave.Enemies
             // centre distance: half the old base box + half this enemy's body (scaled by Size) + the gap.
             _stopDistance = config.BaseColliderSize.x * 0.5f + config.GetEnemyLook(kind).ColliderSize.x * size * 0.5f
                             + config.EnemyStopDistance;
-            _canChase = kind == EnemyKind.Normal || config.MiniBossAndBossChasePlayers;
+            // Story 031: the Spitter picks its own target (SpitterTarget) instead of chasing; the other specials chase like normal enemies.
+            _canChase = kind != EnemyKind.Spitter && (kind == EnemyKind.Normal || kind.IsSpecial() || config.MiniBossAndBossChasePlayers);
+            _special = kind.IsSpecial() ? config.GetSpecial(kind) : null;
+            _stunUntil = 0f;
+            _exploded = false;
+            _spitHasTarget = false;
+            _nextSpit = Time.time + (_special != null ? _special.SpitInterval : 0f);
             SetChased(null);
             _attackUntil = 0f;
             _playerDamage =playerDamage >= 0 ? playerDamage : config.EnemyPlayerDamage;
@@ -189,7 +219,7 @@ namespace LastWave.Enemies
 
             _size.Value = size;
             _kind.Value = (byte)kind;
-            if (kind != EnemyKind.Normal)
+            if (kind.IsBoss())
             {
                 _shownMaxHealth.Value = health;
                 _shownHealth.Value = health;
@@ -212,9 +242,57 @@ namespace LastWave.Enemies
             if (amount <= 0 || _health <= 0 || !IsSpawned) return;
 
             _health -= amount;
-            if (Kind != EnemyKind.Normal) _shownHealth.Value = Mathf.Max(_health, 0);
+            if (Kind.IsBoss()) _shownHealth.Value = Mathf.Max(_health, 0);
             if (_health > 0) return;
 
+            // Story 031: a Bomber shot dead blows up where it died; the blast comes before the despawn.
+            if (Kind == EnemyKind.Bomber)
+            {
+                if (_blasting)
+                {
+                    if (!PendingBlasts.Contains(this)) PendingBlasts.Add(this); // killed by another blast: explodes after it
+                    return;
+                }
+                ApplyExplosion();
+            }
+            Kill();
+        }
+
+        /// <summary>
+        /// Server only (story 031): damage from a player's bullet. A Brute takes only <see cref="SpecialEnemyDefinition.FrontDamageFactor"/>
+        /// of it (at least 1 point) when the bullet travels with a positive x, i.e. comes from the base side (the Brute walks left);
+        /// every other hit, and every other kind, takes the full amount.
+        /// </summary>
+        /// <param name="amount">Points of damage, positive.</param>
+        /// <param name="bulletDirection">The bullet's direction of flight.</param>
+        public void TakeBulletDamage(int amount, Vector2 bulletDirection)
+        {
+            if (Kind == EnemyKind.Brute && _special != null && Vector2.Dot(bulletDirection, Heading()) < 0f)
+            {
+                amount = Mathf.Max(1, Mathf.RoundToInt(amount * _special.FrontDamageFactor));
+            }
+            TakeDamage(amount);
+        }
+
+        // Story 031, server: the way this enemy faces. While it holds a player up it faces that player (_face); otherwise the way
+        // it moves, or at the base / when standing, towards the base.
+        private Vector2 Heading()
+        {
+            if (_face.Value != 0) return new Vector2(_face.Value, 0f);
+            Vector2 velocity = _body.linearVelocity;
+            if (velocity.sqrMagnitude > 0.0001f) return velocity.normalized;
+            if (_target != null)
+            {
+                Vector2 toBase = (Vector2)_target.position - _body.position;
+                if (toBase.sqrMagnitude > 0.0001f) return toBase.normalized;
+            }
+            return Vector2.left;
+        }
+
+        // The enemy is dead: tells everyone, then despawns.
+        private void Kill()
+        {
+            if (!IsSpawned) return;
             OnDied?.Invoke(this);
             // Story 014: tell every machine this is a kill BEFORE the despawn (RPC and despawn travel in order), so each
             // machine can play the death animation as a local effect. A despawn without this call (end of game,
@@ -245,11 +323,153 @@ namespace LastWave.Enemies
             // Hit timers stay here (story 004/005); the movement is in FixedUpdate (story 034).
             Vector2 toBase = (Vector2)_target.position - _body.position;
             bool atBase = IsAtBase(toBase);
+            // Story 031: a Bomber blows up on reaching the base or touching any standing player (instead of hitting them).
+            if (Kind == EnemyKind.Bomber && _special != null && (atBase || IsBlockedByPlayer(out _, out _)))
+            {
+                _health = 0;
+                ApplyExplosion();
+                Kill();
+                return;
+            }
             if (atBase) _attackedBase = true; // from now on players are ignored until this enemy dies
 
             HitBase(atBase && _chased == null); // the base is not hit while chasing
             if (!_attackedBase) HitPlayers();
+            if (Kind == EnemyKind.Spitter) Spit();
             SyncAttackFlag();
+        }
+
+        // Story 031, server: a Spitter standing at its distance from its target spits an acid glob at it every SpitInterval.
+        // The glob flies in a straight line at the target's position at that moment, so a player can step aside.
+        private void Spit()
+        {
+            var config = GameConfig.Instance;
+            if (_special == null || _acidPrefab == null || !_spitHasTarget || Time.time < _nextSpit) return;
+            if (_spitDistance > _special.StopDistance + config.SpitterFireSlack) return; // still walking up
+
+            _nextSpit = Time.time + _special.SpitInterval;
+            Vector2 direction = (_spitPoint - _body.position).normalized;
+            if (direction == Vector2.zero) return;
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            var acid = NetworkObject.InstantiateAndSpawn(_acidPrefab.gameObject, NetworkManager, destroyWithScene: true,
+                position: _body.position + direction * config.AcidSpawnOffset, rotation: Quaternion.Euler(0f, 0f, angle)).GetComponent<Acid>();
+            acid.Launch(direction, _special.AcidSpeed, _playerDamage, _baseDamage);
+            MarkAttack();
+        }
+
+        // Story 031, server: the Spitter's target is the nearest standing player within PlayerRange, otherwise the base (the
+        // nearest point of its hitbox). Sets _spitPoint and _spitDistance; false when there is neither.
+        private bool FindSpitTarget(Vector2 toBase)
+        {
+            Vector2 here = _body.position;
+            float bestSqr = _special.PlayerRange * _special.PlayerRange;
+            bool found = false;
+            var players = PlayerLife.All;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var life = players[i];
+                if (life == null || !life.IsStanding || !IsChaseable(life)) continue;
+                float sqr = ((Vector2)life.transform.position - here).sqrMagnitude;
+                if (sqr > bestSqr) continue;
+                bestSqr = sqr;
+                _spitPoint = life.transform.position;
+                found = true;
+            }
+            if (!found)
+            {
+                if (_target == null) return false;
+                bool useCollider = _baseCollider != null && _baseCollider.enabled;
+                _spitPoint = useCollider ? _baseCollider.ClosestPoint(here) : (Vector2)_target.position;
+            }
+            _spitDistance = (_spitPoint - here).magnitude;
+            return true;
+        }
+
+        // Story 031, server: damage and falloff of the Bomber's blast. Applied ONCE (_exploded): the base, every standing player
+        // and every other enemy whose hitbox comes within ExplosionRadius of the blast centre. Damage falls linearly from the
+        // full amount at distance 0 to EdgeDamageFraction of it at the radius (never below 1 point inside the radius).
+        // Players and the base take PlayerDamage / BaseDamage, other enemies EnemyDamage. The caller kills the Bomber.
+        private void ApplyExplosion()
+        {
+            if (_exploded || _special == null) return;
+            _blasting = true;
+            try
+            {
+                Blast();
+                // Bombers this blast killed explode now, one after another (a chain can queue more while this runs).
+                for (int i = 0; i < PendingBlasts.Count; i++)
+                {
+                    var queued = PendingBlasts[i];
+                    if (queued == null || !queued.IsSpawned) continue;
+                    queued.Blast();
+                    queued.Kill();
+                }
+            }
+            finally
+            {
+                PendingBlasts.Clear();
+                _blasting = false;
+            }
+        }
+
+        private void Blast()
+        {
+            if (_exploded || _special == null) return;
+            _exploded = true;
+            Vector2 centre = _body.position;
+
+            if (_base != null && !_base.IsDestroyed)
+            {
+                float distance = _baseCollider != null && _baseCollider.enabled
+                    ? (_baseCollider.ClosestPoint(centre) - centre).magnitude
+                    : ((Vector2)_target.position - centre).magnitude;
+                _base.TakeDamage(BlastDamage(_special.BaseDamage, distance));
+            }
+
+            var players = PlayerLife.All;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var life = players[i];
+                if (life == null || life.Health == null || !life.IsStanding) continue;
+                var body = life.BodyCollider;
+                float distance = body != null && body.enabled
+                    ? (body.ClosestPoint(centre) - centre).magnitude
+                    : ((Vector2)life.transform.position - centre).magnitude;
+                int damage = BlastDamage(_special.PlayerDamage, distance);
+                if (damage > 0) life.Health.TakeDamage(damage);
+            }
+
+            // Copy first: each kill removes the enemy from ServerEnemies (a blast can set off another Bomber).
+            ExplosionBuffer.Clear();
+            ExplosionBuffer.AddRange(ServerEnemies);
+            for (int i = 0; i < ExplosionBuffer.Count; i++)
+            {
+                var other = ExplosionBuffer[i];
+                if (other == this || other == null || !other.IsSpawned || other._collider == null || !other._collider.enabled) continue;
+                float distance = (other._collider.ClosestPoint(centre) - centre).magnitude;
+                int damage = BlastDamage(_special.EnemyDamage, distance);
+                if (damage > 0) other.TakeDamage(damage);
+            }
+            ExplosionBuffer.Clear();
+        }
+
+        // Damage at a distance from the blast centre (0 when outside the radius).
+        private int BlastDamage(int fullDamage, float distance)
+        {
+            if (fullDamage <= 0 || distance > _special.ExplosionRadius) return 0;
+            float fraction = Mathf.Lerp(1f, _special.EdgeDamageFraction, Mathf.Clamp01(distance / _special.ExplosionRadius));
+            return Mathf.Max(1, Mathf.RoundToInt(fullDamage * fraction));
+        }
+
+        // Story 031, server: a Charger that touches a player standing in front of it (in its heading) shoves that player back
+        // along the heading and stands stunned. One that touches a player from behind or the side just stops like any enemy.
+        private void TryRam(PlayerLife life, Vector2 heading)
+        {
+            if (_special == null || life == null || Time.time < _stunUntil || heading == Vector2.zero) return;
+            if (Vector2.Dot(heading, (Vector2)life.transform.position - _body.position) <= 0f) return;
+            var movement = life.GetComponent<PlayerMovement>();
+            if (movement != null) movement.KnockbackRpc(heading.normalized, _special.KnockbackDistance, _special.KnockbackSpeed);
+            _stunUntil = Time.time + _special.StunSeconds;
         }
 
         // Story 034: the walk is set once per physics step, so the separation tests see the bodies where physics put them.
@@ -268,6 +488,16 @@ namespace LastWave.Enemies
                 Vector2 toPlayer = (Vector2)_chased.transform.position - _body.position;
                 velocity = touching ? Vector2.zero : toPlayer.normalized * _speed;
                 SetFace(touching ? toPlayer.x : 0f);
+                if (touching && Kind == EnemyKind.Charger) TryRam(_chased, toPlayer);
+            }
+            else if (Kind == EnemyKind.Spitter && _special != null)
+            {
+                // Story 031: walk to StopDistance from the target and stand there; a touching player still stops and turns it (story 034).
+                _spitHasTarget = FindSpitTarget(toBase);
+                bool blocked = IsBlockedByPlayer(out float playerSide, out _);
+                SetFace(blocked ? playerSide : _spitHasTarget && _spitDistance <= _special.StopDistance ? _spitPoint.x - _body.position.x : 0f);
+                bool arrived = _spitHasTarget && _spitDistance <= _special.StopDistance;
+                velocity = blocked || arrived || !_spitHasTarget ? Vector2.zero : (_spitPoint - _body.position).normalized * _speed;
             }
             else
             {
@@ -277,10 +507,14 @@ namespace LastWave.Enemies
                 // Any side counts: a player touching it from behind stops it too, and it turns round to fight them.
                 bool atBase = IsAtBase(toBase);
                 float playerSide = 0f;
-                bool blocked = !atBase && IsBlockedByPlayer(out playerSide);
+                PlayerLife blocker = null;
+                bool blocked = !atBase && IsBlockedByPlayer(out playerSide, out blocker);
                 velocity = atBase || blocked ? Vector2.zero : toBase.normalized * _speed;
                 SetFace(blocked ? playerSide : 0f);
+                if (blocked && Kind == EnemyKind.Charger) TryRam(blocker, toBase.normalized);
             }
+            // Story 031: a Charger that just rammed a player stands stunned.
+            if (Kind == EnemyKind.Charger && Time.time < _stunUntil) velocity = Vector2.zero;
             _body.linearVelocity = KeepOutOfBase(KeepOutOfEnemies(velocity));
         }
 
@@ -331,9 +565,10 @@ namespace LastWave.Enemies
         // Story 034: true when a standing player touches this enemy on any side; playerSide is that player's x offset, so the
         // enemy can turn to face them (one touching it from behind makes it stop and turn round). A player who steps away
         // or goes down stops blocking at once and the enemy walks on to the base.
-        private bool IsBlockedByPlayer(out float playerSide)
+        private bool IsBlockedByPlayer(out float playerSide, out PlayerLife blocker)
         {
             playerSide = 0f;
+            blocker = null;
             if (_collider == null || !_collider.enabled) return false;
             var config = GameConfig.Instance;
             var players = PlayerLife.All;
@@ -346,6 +581,7 @@ namespace LastWave.Enemies
                 ColliderDistance2D gap = _collider.Distance(body);
                 if (!InContact(gap, config.EnemyContactRange)) continue;
                 playerSide = life.transform.position.x - _body.position.x;
+                blocker = life;
                 return true;
             }
             return false;

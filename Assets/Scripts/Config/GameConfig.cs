@@ -45,6 +45,93 @@ namespace LastWave.Config
 
         /// <summary>Seconds between two enemies of this wave appearing.</summary>
         [Min(0f)] public float SpawnInterval = 1f;
+
+        /// <summary>
+        /// Story 031: special enemies that join this wave on top of <see cref="Count"/>, mixed in among the normal ones. Their
+        /// numbers come from the chosen map's <see cref="MapDefinition.Specials"/>; a kind the map has no entry for is skipped.
+        /// </summary>
+        public SpecialSpawn[] Specials = new SpecialSpawn[0];
+    }
+
+    /// <summary>Story 031: how many enemies of one special kind a wave adds (see <see cref="WaveDefinition.Specials"/>).</summary>
+    [System.Serializable]
+    public sealed class SpecialSpawn
+    {
+        /// <summary>The special kind (Charger, Spitter, Bomber or Brute).</summary>
+        public EnemyKind Kind = EnemyKind.Charger;
+
+        /// <summary>How many of this kind the wave adds (multiplied by the difficulty's count multiplier).</summary>
+        [Min(0)] public int Count = 1;
+    }
+
+    /// <summary>
+    /// Story 031: one special enemy kind of one map: its sheet, look and numbers (design/game-brief.md Feature 31). One flat row;
+    /// each kind reads only its own group of fields. Health and speed get the difficulty multipliers like normal enemies.
+    /// </summary>
+    [System.Serializable]
+    public sealed class SpecialEnemyDefinition
+    {
+        /// <summary>The special kind this row describes.</summary>
+        public EnemyKind Kind = EnemyKind.Charger;
+
+        /// <summary>Sheet (6 x 4 cells of 256 px: idle, walk, attack, death). Must be Read/Write (LastWaveSetup fills and sets it).</summary>
+        public Texture2D Sheet;
+
+        /// <summary>Look and hitbox numbers of the sheet.</summary>
+        public EnemyLookDefinition Look = new EnemyLookDefinition();
+
+        /// <summary>Walking speed in world units per second.</summary>
+        [Min(0f)] public float Speed = 1.5f;
+
+        /// <summary>Health in points.</summary>
+        [Min(1)] public int Health = 20;
+
+        /// <summary>Damage per hit to a standing player it touches (Spitter: damage of one acid glob; Bomber: damage at the centre of the blast).</summary>
+        [Min(0)] public int PlayerDamage = 8;
+
+        /// <summary>Damage per hit to the base (Spitter: acid glob; Bomber: damage at the centre of the blast).</summary>
+        [Min(0)] public int BaseDamage = 5;
+
+        // ---- Charger ----
+
+        /// <summary>Charger: how far, in world units, a player it rams is shoved back along its heading.</summary>
+        [Min(0f)] public float KnockbackDistance = 2.5f;
+
+        /// <summary>Charger: speed of that shove in world units per second.</summary>
+        [Min(0.1f)] public float KnockbackSpeed = 9f;
+
+        /// <summary>Charger: seconds it stands stunned after ramming a player.</summary>
+        [Min(0f)] public float StunSeconds = 1.2f;
+
+        // ---- Spitter ----
+
+        /// <summary>Spitter: distance it stops at from its target (player centre, or the base's edge), in world units.</summary>
+        [Min(0f)] public float StopDistance = 5f;
+
+        /// <summary>Spitter: a standing player within this distance is its target; otherwise it targets the base.</summary>
+        [Min(0f)] public float PlayerRange = 6f;
+
+        /// <summary>Spitter: seconds between two acid globs.</summary>
+        [Min(0.1f)] public float SpitInterval = 2.5f;
+
+        /// <summary>Spitter: acid glob speed in world units per second (slow, so a player can dodge).</summary>
+        [Min(0.1f)] public float AcidSpeed = 4f;
+
+        // ---- Bomber ----
+
+        /// <summary>Bomber: blast radius in world units, measured to the nearest point of each hitbox.</summary>
+        [Min(0.1f)] public float ExplosionRadius = 2.5f;
+
+        /// <summary>Bomber: share of the damage dealt at the very edge of the radius; damage falls linearly from 1 at the centre to this. 1 = no falloff.</summary>
+        [Range(0f, 1f)] public float EdgeDamageFraction = 0.3f;
+
+        /// <summary>Bomber: damage at the centre of the blast to every OTHER enemy in the radius (same falloff).</summary>
+        [Min(0)] public int EnemyDamage = 30;
+
+        // ---- Brute ----
+
+        /// <summary>Brute: multiplier on bullet damage for a hit from the front (the base side). 1 = no armour.</summary>
+        [Range(0f, 1f)] public float FrontDamageFactor = 0.25f;
     }
 
     /// <summary>
@@ -89,6 +176,24 @@ namespace LastWave.Config
         MiniBoss = 1,
         /// <summary>The boss. Its death is the team's win (the rest of its wave is despawned).</summary>
         Boss = 2,
+        /// <summary>Story 031: fast and fragile; shoves a player it rams, then stands stunned. No health bar.</summary>
+        Charger = 3,
+        /// <summary>Story 031: stops at a distance and spits slow acid globs. No health bar.</summary>
+        Spitter = 4,
+        /// <summary>Story 031: explodes at the base, on a player, or where it is shot dead. No health bar.</summary>
+        Bomber = 5,
+        /// <summary>Story 031: slow and tough; bullets from the front do reduced damage. No health bar.</summary>
+        Brute = 6,
+    }
+
+    /// <summary>Story 031: groups of <see cref="EnemyKind"/> values.</summary>
+    public static class EnemyKinds
+    {
+        /// <summary>True for the mini-boss and the boss: the kinds with the big shared health bar.</summary>
+        public static bool IsBoss(this EnemyKind kind) => kind == EnemyKind.MiniBoss || kind == EnemyKind.Boss;
+
+        /// <summary>True for the four special kinds (Charger, Spitter, Bomber, Brute): normal-sized, no bar.</summary>
+        public static bool IsSpecial(this EnemyKind kind) => kind >= EnemyKind.Charger;
     }
 
     /// <summary>
@@ -225,6 +330,9 @@ namespace LastWave.Config
         /// <summary>Free Play mini-boss and boss entries of this map. Empty: <see cref="GameConfig.Bosses"/> is used (only when <see cref="FreePlayWaves"/> is empty too).</summary>
         public BossDefinition[] FreePlayBosses = new BossDefinition[0];
 
+        /// <summary>Story 031: the special enemy kinds of this map (sheet, look, numbers). Empty: the map spawns none (a wave's special entries are skipped).</summary>
+        public SpecialEnemyDefinition[] Specials = new SpecialEnemyDefinition[0];
+
         /// <summary>The look and hitbox for an enemy kind on this map.</summary>
         /// <param name="kind">Enemy kind.</param>
         public EnemyLookDefinition GetEnemyLook(EnemyKind kind)
@@ -233,7 +341,9 @@ namespace LastWave.Config
             {
                 case EnemyKind.MiniBoss: return MiniBossLook;
                 case EnemyKind.Boss: return BossLook;
-                default: return NormalLook;
+                default:
+                    var special = GetSpecial(kind);
+                    return special != null ? special.Look : NormalLook;
             }
         }
 
@@ -245,8 +355,22 @@ namespace LastWave.Config
             {
                 case EnemyKind.MiniBoss: return EnemyMiniBossSheet;
                 case EnemyKind.Boss: return EnemyBossSheet;
-                default: return EnemyNormalSheet;
+                default:
+                    var special = GetSpecial(kind);
+                    return special != null ? special.Sheet : EnemyNormalSheet;
             }
+        }
+
+        /// <summary>Story 031: the row of a special kind on this map; null for a non-special kind or one this map has no row for.</summary>
+        /// <param name="kind">Enemy kind.</param>
+        public SpecialEnemyDefinition GetSpecial(EnemyKind kind)
+        {
+            if (Specials == null || !kind.IsSpecial()) return null;
+            for (int i = 0; i < Specials.Length; i++)
+            {
+                if (Specials[i] != null && Specials[i].Kind == kind) return Specials[i];
+            }
+            return null;
         }
 
         /// <summary>The base picture for a state (0 intact, 1 damaged, 2 destroyed); null when none is set.</summary>
@@ -484,16 +608,28 @@ namespace LastWave.Config
         public WaveDefinition[] Waves =
         {
             new WaveDefinition { Count = 4,  Speed = 1.5f, Health = 20, Edges = SpawnEdges.Right,                                                 SpawnInterval = 1.0f },
-            new WaveDefinition { Count = 6,  Speed = 1.6f, Health = 20, Edges = SpawnEdges.Right,                                                SpawnInterval = 1.0f },
-            new WaveDefinition { Count = 10, Speed = 1.8f, Health = 20, Edges = SpawnEdges.Right,            SpawnInterval = 0.8f },
-            new WaveDefinition { Count = 12, Speed = 1.9f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.8f },
-            new WaveDefinition { Count = 15, Speed = 2.1f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.7f },
-            new WaveDefinition { Count = 18, Speed = 2.3f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.6f },
-            new WaveDefinition { Count = 22, Speed = 2.5f, Health = 40, Edges = SpawnEdges.Right, SpawnInterval = 0.5f },
-            new WaveDefinition { Count = 26, Speed = 2.7f, Health = 40, Edges = SpawnEdges.Right, SpawnInterval = 0.5f },
-            new WaveDefinition { Count = 30, Speed = 2.9f, Health = 50, Edges = SpawnEdges.Right, SpawnInterval = 0.4f },
-            new WaveDefinition { Count = 36, Speed = 3.1f, Health = 50, Edges = SpawnEdges.Right, SpawnInterval = 0.4f },
+            new WaveDefinition { Count = 6,  Speed = 1.6f, Health = 20, Edges = SpawnEdges.Right, SpawnInterval = 1.0f, Specials = Specials(3, 0, 0, 0) },
+            new WaveDefinition { Count = 10, Speed = 1.8f, Health = 20, Edges = SpawnEdges.Right, SpawnInterval = 0.8f, Specials = Specials(4, 0, 0, 0) },
+            new WaveDefinition { Count = 12, Speed = 1.9f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.8f, Specials = Specials(4, 3, 0, 0) },
+            new WaveDefinition { Count = 15, Speed = 2.1f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.7f, Specials = Specials(4, 3, 0, 0) },
+            new WaveDefinition { Count = 18, Speed = 2.3f, Health = 30, Edges = SpawnEdges.Right, SpawnInterval = 0.6f, Specials = Specials(4, 4, 3, 0) },
+            new WaveDefinition { Count = 22, Speed = 2.5f, Health = 40, Edges = SpawnEdges.Right, SpawnInterval = 0.5f, Specials = Specials(5, 4, 4, 0) },
+            new WaveDefinition { Count = 26, Speed = 2.7f, Health = 40, Edges = SpawnEdges.Right, SpawnInterval = 0.5f, Specials = Specials(5, 4, 4, 2) },
+            new WaveDefinition { Count = 30, Speed = 2.9f, Health = 50, Edges = SpawnEdges.Right, SpawnInterval = 0.4f, Specials = Specials(6, 5, 5, 3) },
+            new WaveDefinition { Count = 36, Speed = 3.1f, Health = 50, Edges = SpawnEdges.Right, SpawnInterval = 0.4f, Specials = Specials(6, 5, 5, 4) },
         };
+
+        // Story 031: the special entries of one default wave row (Charger, Spitter, Bomber, Brute counts; zero counts are left out).
+        // Charger from wave 2, Spitter from 4, Bomber from 6, Brute from 8. Counts are first guesses.
+        private static SpecialSpawn[] Specials(int chargers, int spitters, int bombers, int brutes)
+        {
+            var list = new System.Collections.Generic.List<SpecialSpawn>(4);
+            if (chargers > 0) list.Add(new SpecialSpawn { Kind = EnemyKind.Charger, Count = chargers });
+            if (spitters > 0) list.Add(new SpecialSpawn { Kind = EnemyKind.Spitter, Count = spitters });
+            if (bombers > 0) list.Add(new SpecialSpawn { Kind = EnemyKind.Bomber, Count = bombers });
+            if (brutes > 0) list.Add(new SpecialSpawn { Kind = EnemyKind.Brute, Count = brutes });
+            return list.ToArray();
+        }
 
         // ---- Story 004: base health and repair ----
         // Like the earlier blocks, these defaults apply when an older GameConfig.asset lacks the fields.
@@ -827,6 +963,7 @@ namespace LastWave.Config
                 new MapDefinition
                 {
                     DisplayName = "Jungle Outpost", ArtFolder = "Map1", BackgroundName = "map1",
+                    Specials = DefaultMap1Specials(),
                 },
                 new MapDefinition
                 {
@@ -851,6 +988,39 @@ namespace LastWave.Config
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 54f, ColliderSize = new Vector2(0.9f, 0.53f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 178f, FeetGapPixels = 29f, ColliderSize = new Vector2(0.9f, 1.03f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 230f, FeetGapPixels = 26f, ColliderSize = new Vector2(0.9f, 0.82f), AnimationSpeed = 0.45f },
+                },
+            };
+        }
+
+        // Story 031: map 1's four special enemies. All numbers are first guesses for the designer to tune. Look numbers are
+        // measured from the sheets (feet gap = empty pixels under the feet in a 256 px cell; about 1 unit wide at size 1).
+        private static SpecialEnemyDefinition[] DefaultMap1Specials()
+        {
+            return new[]
+            {
+                new SpecialEnemyDefinition
+                {
+                    Kind = EnemyKind.Charger, Speed = 4.2f, Health = 15, PlayerDamage = 6, BaseDamage = 4,
+                    KnockbackDistance = 2.5f, KnockbackSpeed = 9f, StunSeconds = 1.2f,
+                    Look = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 30f, ColliderSize = new Vector2(0.9f, 0.85f) },
+                },
+                new SpecialEnemyDefinition
+                {
+                    Kind = EnemyKind.Spitter, Speed = 1.4f, Health = 15, PlayerDamage = 10, BaseDamage = 8,
+                    StopDistance = 5f, PlayerRange = 6f, SpitInterval = 2.5f, AcidSpeed = 4f,
+                    Look = new EnemyLookDefinition { PixelsPerUnit = 190f, FeetGapPixels = 30f, ColliderSize = new Vector2(0.9f, 0.95f) },
+                },
+                new SpecialEnemyDefinition
+                {
+                    Kind = EnemyKind.Bomber, Speed = 1.2f, Health = 25, PlayerDamage = 25, BaseDamage = 40,
+                    ExplosionRadius = 2.5f, EdgeDamageFraction = 0.3f, EnemyDamage = 30,
+                    Look = new EnemyLookDefinition { PixelsPerUnit = 160f, FeetGapPixels = 28f, ColliderSize = new Vector2(0.9f, 0.85f) },
+                },
+                new SpecialEnemyDefinition
+                {
+                    Kind = EnemyKind.Brute, Speed = 0.9f, Health = 150, PlayerDamage = 15, BaseDamage = 12,
+                    FrontDamageFactor = 0.25f,
+                    Look = new EnemyLookDefinition { PixelsPerUnit = 190f, FeetGapPixels = 32f, ColliderSize = new Vector2(0.9f, 0.95f), AnimationSpeed = 0.7f },
                 },
             };
         }
@@ -1720,6 +1890,28 @@ namespace LastWave.Config
         {
             return Network.MatchSetup.CurrentMap(this).GetEnemyLook(kind);
         }
+
+        /// <summary>Story 031: the special-enemy row for a kind on the map of the current match; null when the map has none.</summary>
+        /// <param name="kind">Enemy kind.</param>
+        public SpecialEnemyDefinition GetSpecial(EnemyKind kind)
+        {
+            return Network.MatchSetup.CurrentMap(this).GetSpecial(kind);
+        }
+
+        /// <summary>Story 031: pixels per world unit of the acid glob picture (1254 px image, glob about 0.65 unit long at 1000).</summary>
+        [Min(1f)] public float AcidPixelsPerUnit = 1000f;
+
+        /// <summary>Story 031: radius of the acid glob's trigger circle, in world units (what must touch a player or the base).</summary>
+        [Min(0.01f)] public float AcidHitRadius = 0.2f;
+
+        /// <summary>Story 031: seconds an acid glob flies before it disappears if it hits nothing.</summary>
+        [Min(0.1f)] public float AcidLifetime = 4f;
+
+        /// <summary>Story 031: the acid starts this far in front of the spitter along the line to its target, in world units (its mouth).</summary>
+        [Min(0f)] public float AcidSpawnOffset = 0.6f;
+
+        /// <summary>Story 031: a Spitter fires only when the target is closer than its stop distance plus this slack, in world units.</summary>
+        [Min(0f)] public float SpitterFireSlack = 0.5f;
 
         /// <summary>
         /// DEBUG: seconds after the Game scene starts before <c>--force-outcome</c> takes effect, so every

@@ -45,6 +45,8 @@ namespace LastWave.EditorTools
         private const string EnemyNormalSheetPath = "Assets/Art/Enemies/Map1/basic.png";      // story 014
         private const string EnemyMiniBossSheetPath = "Assets/Art/Enemies/Map1/miniboss.png"; // story 014
         private const string EnemyBossSheetPath = "Assets/Art/Enemies/Map1/boss.png";         // story 014
+        private const string AcidPrefabPath = "Assets/Prefabs/Acid.prefab";                   // story 031
+        private const string AcidTexturePath = "Assets/Art/Enemies/Map1/acid.png";            // story 031: one glob, head right
         private static readonly string[] BaseTexturePaths =   // story 015: intact, damaged, destroyed
         {
             "Assets/Art/Base/Map1/base-intact.png",
@@ -112,7 +114,10 @@ namespace LastWave.EditorTools
             SetGameIcon();
             var bulletPrefab = BuildBulletPrefab(material);
             var prefabList = RegisterNetworkPrefab(bulletPrefab);
-            var enemyPrefab = BuildEnemyPrefab(material);
+            EnsureReadable(AcidTexturePath); // story 031
+            var acidPrefab = BuildAcidPrefab(material);
+            RegisterNetworkPrefab(acidPrefab);
+            var enemyPrefab = BuildEnemyPrefab(material, acidPrefab);
             RegisterNetworkPrefab(enemyPrefab);
             var playerPrefab = BuildPlayerPrefab(material, bulletPrefab);
             // Story 023: the server spawns this in the lobby (RoomService); it must be a registered network prefab.
@@ -135,6 +140,7 @@ namespace LastWave.EditorTools
             AssetDatabase.SaveAssets();
             AssertPrefabHash(PlayerPrefabPath);
             AssertPrefabHash(BulletPrefabPath);
+            AssertPrefabHash(AcidPrefabPath);
             AssertPrefabHash(EnemyPrefabPath);
             AssertPrefabHash(CharacterSelectionPrefabPath);
             Debug.Log($"LastWaveSetup: built {BulletPrefabPath}, {EnemyPrefabPath}, {PlayerPrefabPath}, {NetworkManagerPrefabPath}, {menuPath}, {gamePath}.");
@@ -246,6 +252,13 @@ namespace LastWave.EditorTools
                 map.EnemyNormalSheet = FillMapTexture(map, map.EnemyNormalSheet, $"{enemyFolder}/basic.png", true);
                 map.EnemyMiniBossSheet = FillMapTexture(map, map.EnemyMiniBossSheet, $"{enemyFolder}/miniboss.png", true);
                 map.EnemyBossSheet = FillMapTexture(map, map.EnemyBossSheet, $"{enemyFolder}/boss.png", true);
+                // Story 031: each special kind's sheet is {enemyFolder}/{kind lower-case}.png (charger.png, spitter.png, ...).
+                if (map.Specials == null) continue;
+                foreach (var special in map.Specials)
+                {
+                    if (special == null) continue;
+                    special.Sheet = FillMapTexture(map, special.Sheet, $"{enemyFolder}/{special.Kind.ToString().ToLowerInvariant()}.png", true);
+                }
             }
             EditorUtility.SetDirty(config);
         }
@@ -756,7 +769,36 @@ namespace LastWave.EditorTools
             return texture;
         }
 
-        private static GameObject BuildEnemyPrefab(Material material)
+        // Story 031: the Spitter's acid glob, built like the bullet (kinematic, trigger circle, server-authority NetworkTransform).
+        // The circle radius is set from config at spawn (Acid.OnNetworkSpawn); the value here is only a placeholder.
+        private static GameObject BuildAcidPrefab(Material material)
+        {
+            var acid = new GameObject("Acid");
+            acid.AddComponent<SpriteRenderer>().sharedMaterial = material; // sprite is assigned at spawn
+            var body = acid.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.gravityScale = 0f;
+            body.useFullKinematicContacts = true;
+            var collider = acid.AddComponent<CircleCollider2D>();
+            collider.isTrigger = true;
+            collider.radius = BulletColliderRadius;
+            acid.AddComponent<NetworkObject>();
+            var networkTransform = acid.AddComponent<NetworkTransform>(); // default AuthorityMode = Server
+            networkTransform.SyncPositionZ = false;
+            networkTransform.SyncRotAngleX = false;
+            networkTransform.SyncRotAngleY = false;
+            networkTransform.SyncRotAngleZ = false; // flies straight; the rotation comes with the spawn
+            networkTransform.SyncScaleX = false;
+            networkTransform.SyncScaleY = false;
+            networkTransform.SyncScaleZ = false;
+            var script = acid.AddComponent<Acid>();
+            var serialized = new SerializedObject(script);
+            serialized.FindProperty("_texture").objectReferenceValue = LoadTexture(AcidTexturePath);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return SaveNetworkPrefab(acid, AcidPrefabPath);
+        }
+
+        private static GameObject BuildEnemyPrefab(Material material, GameObject acidPrefab)
         {
             var normalSheet = LoadTexture(EnemyNormalSheetPath);
             var miniBossSheet = LoadTexture(EnemyMiniBossSheetPath);
@@ -781,7 +823,10 @@ namespace LastWave.EditorTools
             networkTransform.SyncScaleX = false;
             networkTransform.SyncScaleY = false;
             networkTransform.SyncScaleZ = false;
-            enemy.AddComponent<Enemy>();
+            var enemyScript = enemy.AddComponent<Enemy>();
+            var enemySerialized = new SerializedObject(enemyScript);
+            enemySerialized.FindProperty("_acidPrefab").objectReferenceValue = acidPrefab.GetComponent<Acid>(); // story 031
+            enemySerialized.ApplyModifiedPropertiesWithoutUndo();
 
             // The alien is a child so its pivot (feet) can sit at the bottom of the collider; sprites are cut at runtime (SpriteSheet).
             var visual = new GameObject("Visual");

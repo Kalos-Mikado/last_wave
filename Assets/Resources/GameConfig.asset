@@ -52,51 +52,109 @@ MonoBehaviour:
     Health: 20
     Edges: 8
     SpawnInterval: 1
+    Specials: []
   - Count: 6
     Speed: 1.6
     Health: 20
     Edges: 8
     SpawnInterval: 1
+    Specials:
+    - Kind: 3
+      Count: 3
   - Count: 10
     Speed: 1.8
     Health: 20
     Edges: 8
     SpawnInterval: 0.8
+    Specials:
+    - Kind: 3
+      Count: 4
   - Count: 12
     Speed: 1.9
     Health: 30
     Edges: 8
     SpawnInterval: 0.8
+    Specials:
+    - Kind: 3
+      Count: 4
+    - Kind: 4
+      Count: 3
   - Count: 15
     Speed: 2.1
     Health: 30
     Edges: 8
     SpawnInterval: 0.7
+    Specials:
+    - Kind: 3
+      Count: 4
+    - Kind: 4
+      Count: 3
   - Count: 18
     Speed: 2.3
     Health: 30
     Edges: 8
     SpawnInterval: 0.6
+    Specials:
+    - Kind: 3
+      Count: 4
+    - Kind: 4
+      Count: 4
+    - Kind: 5
+      Count: 3
   - Count: 22
     Speed: 2.5
     Health: 40
     Edges: 8
     SpawnInterval: 0.5
+    Specials:
+    - Kind: 3
+      Count: 5
+    - Kind: 4
+      Count: 4
+    - Kind: 5
+      Count: 4
   - Count: 26
     Speed: 2.7
     Health: 40
     Edges: 8
     SpawnInterval: 0.5
+    Specials:
+    - Kind: 3
+      Count: 5
+    - Kind: 4
+      Count: 4
+    - Kind: 5
+      Count: 4
+    - Kind: 6
+      Count: 2
   - Count: 30
     Speed: 2.9
     Health: 50
     Edges: 8
     SpawnInterval: 0.4
+    Specials:
+    - Kind: 3
+      Count: 6
+    - Kind: 4
+      Count: 5
+    - Kind: 5
+      Count: 5
+    - Kind: 6
+      Count: 3
   - Count: 36
     Speed: 3.1
     Health: 50
     Edges: 8
     SpawnInterval: 0.4
+    Specials:
+    - Kind: 3
+      Count: 6
+    - Kind: 4
+      Count: 5
+    - Kind: 5
+      Count: 5
+    - Kind: 6
+      Count: 4
   BaseMaxHealth: 500
   EnemyBaseDamage: 5
   EnemyBaseHitInterval: 1.5
@@ -231,6 +289,95 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
+    Specials:
+    - Kind: 3
+      Sheet: {fileID: 2800000, guid: 5746c43c8d9d754498d09fbbaf610a6b, type: 3}
+      Look:
+        PixelsPerUnit: 200
+        FeetGapPixels: 30
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 4.2
+      Health: 15
+      PlayerDamage: 6
+      BaseDamage: 4
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 4
+      Sheet: {fileID: 2800000, guid: c5b2433064dc0634aa2eceeee6000992, type: 3}
+      Look:
+        PixelsPerUnit: 190
+        FeetGapPixels: 30
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 1
+      Speed: 1.4
+      Health: 15
+      PlayerDamage: 10
+      BaseDamage: 8
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 5
+      Sheet: {fileID: 2800000, guid: 7754cbabc11ba2545b1e0bc8f0f785d1, type: 3}
+      Look:
+        PixelsPerUnit: 160
+        FeetGapPixels: 28
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 1.2
+      Health: 25
+      PlayerDamage: 25
+      BaseDamage: 40
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 6
+      Sheet: {fileID: 2800000, guid: 99080b3afa0f37d45857ff1924838c04, type: 3}
+      Look:
+        PixelsPerUnit: 190
+        FeetGapPixels: 32
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 0.7
+      Speed: 0.9
+      Health: 150
+      PlayerDamage: 15
+      BaseDamage: 12
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
   - DisplayName: Frozen Pass
     ArtFolder: Map2
     BackgroundName: map2
@@ -266,6 +413,7 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
+    Specials: []
   - DisplayName: Ember Wastes
     ArtFolder: Map3
     BackgroundName: map3
@@ -301,6 +449,7 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
+    Specials: []
   Difficulties:
   - DisplayName: Easy
     HealthMultiplier: 0.75
@@ -621,6 +770,11 @@ MonoBehaviour:
   SettingsSliderFillColor: {r: 0.85, g: 0.65, b: 0.25, a: 1}
   SettingsSliderBackColor: {r: 0, g: 0, b: 0, a: 0.7}
   UiImageButtonIdleTint: {r: 0.82, g: 0.82, b: 0.82, a: 1}
+  AcidPixelsPerUnit: 1000
+  AcidHitRadius: 0.2
+  AcidLifetime: 4
+  AcidSpawnOffset: 0.6
+  SpitterFireSlack: 0.5
   DebugForceOutcomeDelaySeconds: 1
   MenuSceneName: Menu
   GameSceneName: Game

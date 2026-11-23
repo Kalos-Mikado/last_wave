@@ -259,6 +259,8 @@ namespace LastWave.Player
                 _body.linearVelocity = Vector2.zero;
             }
             if (_networkTransform != null) _networkTransform.Teleport(target, transform.rotation, transform.localScale);
+            var movement = GetComponent<PlayerMovement>();
+            if (movement != null) movement.ClearKnockback(); // story 031: no leftover shove after a respawn or Restart
         }
 
         private void Update()
