@@ -162,19 +162,20 @@ namespace LastWave.Enemies
         }
 
         /// <summary>
-        /// A point on one edge of the rectangle centred on the origin.
+        /// A point on one edge of a rectangle (story 047: the wide map is not centred on the origin).
         /// </summary>
         /// <param name="edge">A single edge (not a combination).</param>
-        /// <param name="halfExtents">Half width and half height of the map.</param>
+        /// <param name="centre">Centre of the rectangle.</param>
+        /// <param name="halfExtents">Half width and half height of the rectangle.</param>
         /// <param name="along">-1 to 1: position along the edge, 0 is its middle.</param>
-        public static Vector2 EdgePoint(SpawnEdges edge, Vector2 halfExtents, float along)
+        public static Vector2 EdgePoint(SpawnEdges edge, Vector2 centre, Vector2 halfExtents, float along)
         {
             switch (edge)
             {
-                case SpawnEdges.Top: return new Vector2(along * halfExtents.x, halfExtents.y);
-                case SpawnEdges.Bottom: return new Vector2(along * halfExtents.x, -halfExtents.y);
-                case SpawnEdges.Left: return new Vector2(-halfExtents.x, along * halfExtents.y);
-                case SpawnEdges.Right: return new Vector2(halfExtents.x, along * halfExtents.y);
+                case SpawnEdges.Top: return centre + new Vector2(along * halfExtents.x, halfExtents.y);
+                case SpawnEdges.Bottom: return centre + new Vector2(along * halfExtents.x, -halfExtents.y);
+                case SpawnEdges.Left: return centre + new Vector2(-halfExtents.x, along * halfExtents.y);
+                case SpawnEdges.Right: return centre + new Vector2(halfExtents.x, along * halfExtents.y);
                 default: throw new ArgumentException($"{edge} is not a single edge.", nameof(edge));
             }
         }
@@ -450,7 +451,11 @@ namespace LastWave.Enemies
         private Enemy SpawnAt(SpawnEdges edge, float along, float speed, int health, EnemyKind kind = EnemyKind.Normal,
             float size = 1f, int playerDamage = -1, int baseDamage = -1)
         {
-            Vector2 position = WavePlanner.EdgePoint(edge, _config.MapHalfExtents, along);
+            // Story 047: the edges of the whole wide map (right edge = the map's far end), inset a little from its border.
+            float mapWidth = _config.MapWidth(MatchSetup.CurrentMap(_config));
+            var centre = new Vector2(_config.MapLeftEdgeX + mapWidth * 0.5f, 0f);
+            var half = new Vector2(mapWidth * 0.5f - _config.MapSpawnInsetX, _config.MapHalfExtents.y);
+            Vector2 position = WavePlanner.EdgePoint(edge, centre, half, along);
             var enemy = NetworkObject.InstantiateAndSpawn(_enemyPrefab.gameObject, _network,
                 destroyWithScene: true, position: position, rotation: Quaternion.identity).GetComponent<Enemy>();
             enemy.Launch(_basePoint, speed, health, kind, size, playerDamage, baseDamage);

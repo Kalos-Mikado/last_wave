@@ -273,6 +273,15 @@ namespace LastWave.Config
         /// <summary>Map picture (<c>Art/Maps/map1.png</c>), drawn behind everything.</summary>
         public Texture2D Background;
 
+        /// <summary>
+        /// Story 047: seamless tile (<c>Art/Maps/&lt;BackgroundName&gt;-middle.png</c>) repeated side by side across the whole map width,
+        /// every second one mirrored. Empty: <see cref="Background"/> is tiled the same way until a middle piece is supplied.
+        /// </summary>
+        public Texture2D MiddleTile;
+
+        /// <summary>Story 047: this map's width in old screens; 0 or less uses <see cref="GameConfig.MapWidthMultiplier"/>.</summary>
+        [Min(0f)] public float WidthMultiplier = 0f;
+
         /// <summary>Base picture while healthy. Must be Read/Write (LastWaveSetup sets it): the hitbox is traced from it.</summary>
         public Texture2D BaseIntact;
 
@@ -567,6 +576,80 @@ namespace LastWave.Config
         /// y 4.87, bottom wall at -4.68 for the 12-unit view): 4.68 minus a normal enemy's half body and a small margin.
         /// </summary>
         public Vector2 MapHalfExtents = new Vector2(10f, 4.2f);
+
+        // ---- Story 047: wide map, following camera, minimap (design/game-brief.md Feature 47) ----
+
+        /// <summary>Story 047: world width of the old one-screen map (16:9 view, 12 units high). The map is this times <see cref="MapWidthMultiplier"/> wide.</summary>
+        [Min(1f)] public float MapScreenWidth = 21.333f;
+
+        /// <summary>Story 047: how many old screens wide every map is (a map can override it with <see cref="MapDefinition.WidthMultiplier"/>).</summary>
+        [Min(1f)] public float MapWidthMultiplier = 2.5f;
+
+        /// <summary>Story 047: world X of the map's left edge (the old left screen edge); the map runs right from here.</summary>
+        public float MapLeftEdgeX = -10.667f;
+
+        /// <summary>Story 047: enemies spawn this far inside the map's right edge (and the other edges), in world units; the old spawn sat 0.667 inside the screen edge.</summary>
+        [Min(0f)] public float MapSpawnInsetX = 0.667f;
+
+        /// <summary>Story 047: seconds the camera takes to catch up with the local player (SmoothDamp smooth time); 0 = locked to the player.</summary>
+        [Min(0f)] public float CameraSmoothSeconds = 0.25f;
+
+        /// <summary>Story 047: world width of a map with the given multiplier override (0 or less on the map = <see cref="MapWidthMultiplier"/>).</summary>
+        /// <param name="map">The map, or null for the default width.</param>
+        public float MapWidth(MapDefinition map)
+        {
+            float multiplier = map != null && map.WidthMultiplier > 0f ? map.WidthMultiplier : MapWidthMultiplier;
+            return MapScreenWidth * multiplier;
+        }
+
+        /// <summary>Story 047: world X of the map's right edge.</summary>
+        /// <param name="map">The map.</param>
+        public float MapRightEdgeX(MapDefinition map) => MapLeftEdgeX + MapWidth(map);
+
+        /// <summary>Story 047: minimap strip top-left, in reference pixels from the screen's top-left (clear of the centred wave label and boss bars and the top-right room strip).</summary>
+        public Vector2 MinimapPosition = new Vector2(16f, 16f);
+
+        /// <summary>Story 047: minimap strip size in reference pixels. The width shrinks on a narrow screen so it never reaches the wave label.</summary>
+        public Vector2 MinimapSize = new Vector2(760f, 48f);
+
+        /// <summary>Story 047: minimap background colour.</summary>
+        public Color MinimapBackColor = new Color(0f, 0f, 0f, 0.55f);
+
+        /// <summary>Story 047: minimap border colour.</summary>
+        public Color MinimapBorderColor = new Color(0.85f, 0.85f, 0.85f, 0.9f);
+
+        /// <summary>Story 047: minimap border thickness in reference pixels.</summary>
+        [Min(0f)] public float MinimapBorderThickness = 2f;
+
+        /// <summary>Story 047: colour of the base marker on the minimap (blue, as the base bar).</summary>
+        public Color MinimapBaseColor = new Color(0.35f, 0.65f, 1f);
+
+        /// <summary>Story 047: base marker size (width, height) in reference pixels.</summary>
+        public Vector2 MinimapBaseSize = new Vector2(8f, 24f);
+
+        /// <summary>Story 047: dot side of a player, in reference pixels. The colour is that slot's <see cref="PlayerColors"/> entry.</summary>
+        [Min(1f)] public float MinimapPlayerDotSize = 10f;
+
+        /// <summary>Story 047: a downed or dead player's dot is drawn with this alpha.</summary>
+        [Range(0f, 1f)] public float MinimapDownedPlayerAlpha = 0.45f;
+
+        /// <summary>Story 047: dot side of an ordinary enemy, in reference pixels.</summary>
+        [Min(1f)] public float MinimapEnemyDotSize = 4f;
+
+        /// <summary>Story 047: enemy dot colour (red).</summary>
+        public Color MinimapEnemyColor = new Color(0.95f, 0.15f, 0.15f);
+
+        /// <summary>Story 047: dot side of a mini-boss or boss, in reference pixels.</summary>
+        [Min(1f)] public float MinimapBossDotSize = 10f;
+
+        /// <summary>Story 047: boss and mini-boss dot colour.</summary>
+        public Color MinimapBossColor = new Color(1f, 0.1f, 0.1f);
+
+        /// <summary>Story 047: colour of the frame showing what the camera sees.</summary>
+        public Color MinimapViewFrameColor = new Color(1f, 1f, 1f, 0.95f);
+
+        /// <summary>Story 047: view frame line thickness in reference pixels.</summary>
+        [Min(0f)] public float MinimapViewFrameThickness = 2f;
 
         /// <summary>
         /// Gap, in world units, between an enemy's hitbox and the base's hitbox where the enemy stops and hits the base.

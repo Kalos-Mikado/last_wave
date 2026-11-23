@@ -26,6 +26,15 @@ namespace LastWave.Player
     {
         private static Sprite _squareSprite;
 
+        /// <summary>Test aid (story 047, <c>--player-x</c>): when 0 to 1, the local player spawns at that fraction of the map width. -1 = off (a normal run).</summary>
+        public static float DebugSpawnFraction = -1f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            DebugSpawnFraction = -1f; // domain reload is off in the editor
+        }
+
         // Which way the soldier faces (story 013). Written by the owner, read by every machine, so everyone
         // draws the same facing.
         private readonly NetworkVariable<bool> _facingRight = new NetworkVariable<bool>(
@@ -89,7 +98,16 @@ namespace LastWave.Player
 
             if (IsOwner)
             {
-                transform.position = _config.PlayerSpawnPosition(OwnerClientId); // near the base (story 009)
+                Vector2 spawn = _config.PlayerSpawnPosition(OwnerClientId); // near the base (story 009)
+                if (DebugSpawnFraction >= 0f) // story 047 test aid (--player-x)
+                {
+                    var map = Network.MatchSetup.CurrentMap(_config);
+                    spawn.x = _config.MapLeftEdgeX + Mathf.Clamp01(DebugSpawnFraction) * _config.MapWidth(map);
+                }
+                transform.position = spawn;
+                // Story 047: the camera follows this body in LateUpdate; interpolate it so it moves every frame, not only
+                // on the 50 Hz physics step (otherwise the scrolling view judders). Remote copies stay as they are.
+                _body.interpolation = RigidbodyInterpolation2D.Interpolate;
             }
             else
             {

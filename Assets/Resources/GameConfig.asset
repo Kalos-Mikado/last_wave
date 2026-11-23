@@ -39,6 +39,26 @@ MonoBehaviour:
   FirstWaveDelaySeconds: 20
   WaveRestSeconds: 15
   MapHalfExtents: {x: 10, y: 4.2}
+  MapScreenWidth: 21.333
+  MapWidthMultiplier: 2.5
+  MapLeftEdgeX: -10.667
+  MapSpawnInsetX: 0.667
+  CameraSmoothSeconds: 0.25
+  MinimapPosition: {x: 16, y: 16}
+  MinimapSize: {x: 760, y: 48}
+  MinimapBackColor: {r: 0, g: 0, b: 0, a: 0.55}
+  MinimapBorderColor: {r: 0.85, g: 0.85, b: 0.85, a: 0.9}
+  MinimapBorderThickness: 2
+  MinimapBaseColor: {r: 0.35, g: 0.65, b: 1, a: 1}
+  MinimapBaseSize: {x: 8, y: 24}
+  MinimapPlayerDotSize: 10
+  MinimapDownedPlayerAlpha: 0.45
+  MinimapEnemyDotSize: 4
+  MinimapEnemyColor: {r: 0.95, g: 0.15, b: 0.15, a: 1}
+  MinimapBossDotSize: 10
+  MinimapBossColor: {r: 1, g: 0.1, b: 0.1, a: 1}
+  MinimapViewFrameColor: {r: 1, g: 1, b: 1, a: 0.95}
+  MinimapViewFrameThickness: 2
   EnemyStopDistance: 0.05
   EnemyBaseHitReach: 0.25
   EnemySightRange: 4
@@ -258,6 +278,8 @@ MonoBehaviour:
     ArtFolder: Map1
     BackgroundName: map1
     Background: {fileID: 2800000, guid: a48a9297e07758f459b94aae10f1b6b8, type: 3}
+    MiddleTile: {fileID: 2800000, guid: 93b5fe42c4b61a74b9ce39c2c1207372, type: 3}
+    WidthMultiplier: 0
     BaseIntact: {fileID: 2800000, guid: 22fa086b4d9719a408f88d40b37e421c, type: 3}
     BaseDamaged: {fileID: 2800000, guid: d614cd3441e44e543881c485862aada1, type: 3}
     BaseDestroyed: {fileID: 2800000, guid: 534d2e41b568a6a44847518d9f2a9409, type: 3}
@@ -382,6 +404,8 @@ MonoBehaviour:
     ArtFolder: Map2
     BackgroundName: map2
     Background: {fileID: 2800000, guid: fc7fa0e2cd8b9794aab37d0e5c1ace9b, type: 3}
+    MiddleTile: {fileID: 0}
+    WidthMultiplier: 0
     BaseIntact: {fileID: 2800000, guid: cf1bb68cfc6a2754b88be2f04b8f367f, type: 3}
     BaseDamaged: {fileID: 2800000, guid: 023f41d9f2434034ca0c58c7ee183c51, type: 3}
     BaseDestroyed: {fileID: 2800000, guid: 136bce196f39a794c942037bb97e7bfc, type: 3}
@@ -418,6 +442,8 @@ MonoBehaviour:
     ArtFolder: Map3
     BackgroundName: map3
     Background: {fileID: 2800000, guid: 80ecadc0a2b1d544481f52001f6d2526, type: 3}
+    MiddleTile: {fileID: 0}
+    WidthMultiplier: 0
     BaseIntact: {fileID: 2800000, guid: 253846b0a24121c4483c7c24e8f01ee1, type: 3}
     BaseDamaged: {fileID: 2800000, guid: fdbdce3962a349a409fbe1053ecd71e1, type: 3}
     BaseDestroyed: {fileID: 2800000, guid: bd545371249569b40bc162532ae12cb3, type: 3}

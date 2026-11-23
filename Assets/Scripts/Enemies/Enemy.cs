@@ -67,6 +67,7 @@ namespace LastWave.Enemies
         private static void ResetStatics()
         {
             ServerEnemies.Clear(); // domain reload is off in the editor
+            SpawnedList.Clear();
             ExplosionBuffer.Clear();
             PendingBlasts.Clear();
             _blasting = false;
@@ -138,6 +139,11 @@ namespace LastWave.Enemies
         /// <summary>Spawned mini-bosses and bosses on this machine, for the health bar. Do not modify.</summary>
         public static IReadOnlyList<Enemy> Bosses => BossList;
 
+        private static readonly List<Enemy> SpawnedList = new List<Enemy>();
+
+        /// <summary>Story 047: every spawned enemy on this machine (any kind), for the minimap. Do not modify.</summary>
+        public static IReadOnlyList<Enemy> All => SpawnedList;
+
         /// <summary>Sets the look on every machine and follows later changes of kind and size.</summary>
         public override void OnNetworkSpawn()
         {
@@ -150,6 +156,7 @@ namespace LastWave.Enemies
             _kind.OnValueChanged += HandleKindOrSizeChanged;
             _size.OnValueChanged += HandleSizeChanged;
             if (IsServer && !ServerEnemies.Contains(this)) ServerEnemies.Add(this);
+            if (!SpawnedList.Contains(this)) SpawnedList.Add(this);
             _attackedBase = false;
             _queueGap = float.MaxValue;
             _queueVelocity = Vector2.zero;
@@ -163,6 +170,7 @@ namespace LastWave.Enemies
             _size.OnValueChanged -= HandleSizeChanged;
             BossList.Remove(this);
             ServerEnemies.Remove(this);
+            SpawnedList.Remove(this);
         }
 
         private void HandleKindOrSizeChanged(byte previous, byte current) => ApplyLook();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LastWave.Config;
 using LastWave.Network;
 using UnityEngine;
@@ -6,51 +7,47 @@ using UnityEngine;
 namespace LastWave.Map
 {
     /// <summary>
-    /// The map picture behind everything (story 015, Brief MVP feature 15). One SpriteRenderer on this object;
-    /// the sprite is made in code from the texture, and the object is rescaled whenever the main camera's view changes
-    /// (orthographic size or window shape). Story 026: the picture and the fit mode come from the chosen map
-    /// (<see cref="MatchSetup.CurrentMap"/>, <see cref="MapDefinition.Fit"/>), re-applied whenever <see cref="MatchSetup.Changed"/>
-    /// fires, so host and clients show the same map even when the choice arrives after the scene started. The fit:
-    /// <list type="bullet">
-    /// <item>Stretch (default): X and Y scaled separately (view width / image width, view height / image height), so the
-    /// WHOLE picture fills the view exactly, with no bars and no cropping (a 3:2 picture on a 16:9 window is stretched
-    /// about 18% horizontally).</item>
-    /// <item>Cover: one scale, the larger of the two ratios; no distortion, the overflow is cropped.</item>
-    /// </list>
-    /// The object stays where it was placed (the world origin, where the camera looks). <see cref="MapWalls"/> reads
-    /// <see cref="DisplayedRect"/> to put the walls on the rock bands. Sorting order: <see cref="GameConfig.MapSortingOrder"/>.
+    /// The map picture behind everything (story 015, Brief MVP feature 15), widened by story 047 (Feature 47). The picture is
+    /// ONE tile repeated side by side across the whole map width (<see cref="GameConfig.MapWidth"/>), every second tile mirrored
+    /// horizontally (normal, flipped, normal...) so neighbouring edges always meet as mirror images. The tile is the chosen map's
+    /// <see cref="MapDefinition.MiddleTile"/>, or its <see cref="MapDefinition.Background"/> when that is empty. Tiles are child
+    /// SpriteRenderers made in code; the root SpriteRenderer only lends its material and is disabled. The height is the camera's
+    /// view height (orthographic size unchanged), so characters keep their on-screen size. A tile is
+    /// <see cref="GameConfig.MapScreenWidth"/> wide and as high as the view in Stretch mode (the picture is stretched, as the
+    /// one-screen map was); in Cover mode one scale (the larger ratio) keeps the proportions and the overflow is cropped.
+    /// The tile count is rounded up, so the last tile runs past the right edge and is cut off there. Story 026: the picture and fit
+    /// mode come from <see cref="MatchSetup.CurrentMap"/>, re-applied whenever <see cref="MatchSetup.Changed"/> fires.
+    /// <see cref="MapWalls"/> reads <see cref="DisplayedRect"/> to put the walls on the rock bands. Sorting order: <see cref="GameConfig.MapSortingOrder"/>.
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
     public sealed class MapBackground : MonoBehaviour
     {
         private const float PixelsPerUnit = 100f; // only sets the sprite's own size; the fit scale cancels it out
 
-        [SerializeField] private Texture2D _texture; // fallback when the chosen map has no background set
+        [SerializeField] private Texture2D _texture; // fallback when the chosen map has no picture set
 
         private Texture2D _shownTexture;
+        private Sprite _sprite;
+        private readonly List<SpriteRenderer> _tiles = new List<SpriteRenderer>();
 
         private SpriteRenderer _renderer;
         private Camera _camera;
         private float _lastSize = -1f;
-        private float _lastAspect = -1f;
         private MapFitMode _lastMode;
 
-        /// <summary>True once the map has been fitted to a camera view at least once.</summary>
+        /// <summary>True once the map has been fitted to a camera at least once.</summary>
         public bool HasFitted { get; private set; }
 
-        /// <summary>World rectangle the picture covers (the camera view in Stretch mode; larger in Cover mode). Without a texture, the view.</summary>
+        /// <summary>World rectangle of the whole map picture: the full map width, and the tile's height (the view's in Stretch mode). Without a texture, the map width by the view height.</summary>
         public Rect DisplayedRect { get; private set; }
 
-        /// <summary>World rectangle the main camera sees.</summary>
-        public Rect ViewRect { get; private set; }
-
-        /// <summary>Raised after every refit (the view size or the fit mode changed).</summary>
+        /// <summary>Raised after every refit (the view height, the fit mode or the map changed).</summary>
         public event Action<MapBackground> Fitted;
 
         private void Start()
         {
             _renderer = GetComponent<SpriteRenderer>();
-            _renderer.sortingOrder = GameConfig.Instance.MapSortingOrder;
+            _renderer.enabled = false; // only the tiles draw
             MatchSetup.Changed += ApplyMap;
             ApplyMap();
         }
@@ -58,30 +55,28 @@ namespace LastWave.Map
         private void OnDestroy()
         {
             MatchSetup.Changed -= ApplyMap;
+            if (_sprite != null) Destroy(_sprite);
         }
 
-        // Story 026: shows the chosen map's picture (once per change, not per frame) and refits.
+        // Shows the chosen map's tile (rebuilt only when the texture changes) and refits.
         private void ApplyMap()
         {
             if (_renderer == null) return;
             var map = MatchSetup.CurrentMap(GameConfig.Instance);
-            var texture = map.Background != null ? map.Background : _texture;
+            var texture = map.MiddleTile != null ? map.MiddleTile : map.Background != null ? map.Background : _texture;
             if (texture != _shownTexture)
             {
                 _shownTexture = texture;
+                if (_sprite != null) Destroy(_sprite); // made here with Sprite.Create: free the old one
+                _sprite = null;
                 if (texture != null)
                 {
-                    var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                    _sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
                         new Vector2(0.5f, 0.5f), PixelsPerUnit, 0, SpriteMeshType.FullRect);
-                    sprite.name = texture.name;
-                    _renderer.sprite = sprite;
-                }
-                else
-                {
-                    _renderer.sprite = null;
+                    _sprite.name = texture.name;
                 }
             }
-            HasFitted = false; // band fractions may differ: refit and tell the walls even if the view is the same
+            HasFitted = false; // band fractions or width may differ: refit and tell the walls even if the view is the same
             Fit();
         }
 
@@ -90,41 +85,68 @@ namespace LastWave.Map
             Fit();
         }
 
-        // Does nothing until the camera size, the window shape or the fit mode changes.
+        // Does nothing until the camera size or the fit mode changes (or a new map is applied).
         private void Fit()
         {
             if (_renderer == null) return;
             if (_camera == null) _camera = Camera.main;
             if (_camera == null || !_camera.orthographic) return;
 
+            var config = GameConfig.Instance;
+            var map = MatchSetup.CurrentMap(config);
             float size = _camera.orthographicSize;
-            float aspect = _camera.aspect;
-            MapFitMode mode = MatchSetup.CurrentMap(GameConfig.Instance).Fit;
-            if (HasFitted && Mathf.Approximately(size, _lastSize) && Mathf.Approximately(aspect, _lastAspect) && mode == _lastMode) return;
+            MapFitMode mode = map.Fit;
+            if (HasFitted && Mathf.Approximately(size, _lastSize) && mode == _lastMode) return;
             _lastSize = size;
-            _lastAspect = aspect;
             _lastMode = mode;
 
-            Vector2 view = new Vector2(2f * size * aspect, 2f * size);
-            Vector2 camera = _camera.transform.position;
-            ViewRect = new Rect(camera - view * 0.5f, view);
+            float viewHeight = 2f * size;
+            float mapWidth = config.MapWidth(map);
+            float left = config.MapLeftEdgeX;
+            Vector2 centre = transform.position;
 
-            if (_renderer.sprite != null)
+            if (_sprite == null)
             {
-                Vector2 image = _renderer.sprite.bounds.size; // world units at scale 1
-                Vector2 ratio = new Vector2(view.x / image.x, view.y / image.y);
-                Vector2 scale = mode == MapFitMode.Cover ? Vector2.one * Mathf.Max(ratio.x, ratio.y) : ratio;
-                transform.localScale = new Vector3(scale.x, scale.y, 1f);
-                Vector2 shown = Vector2.Scale(image, scale);
-                DisplayedRect = new Rect((Vector2)transform.position - shown * 0.5f, shown);
+                SetTileCount(0);
+                DisplayedRect = new Rect(left, centre.y - size, mapWidth, viewHeight);
             }
             else
             {
-                DisplayedRect = ViewRect;
+                Vector2 image = _sprite.bounds.size; // world units at scale 1
+                Vector2 tile = mode == MapFitMode.Cover
+                    ? image * Mathf.Max(config.MapScreenWidth / image.x, viewHeight / image.y)
+                    : new Vector2(config.MapScreenWidth, viewHeight);
+                int count = Mathf.Max(1, Mathf.CeilToInt(mapWidth / tile.x - 0.0001f));
+                SetTileCount(count);
+                for (int i = 0; i < count; i++)
+                {
+                    var t = _tiles[i];
+                    t.sprite = _sprite;
+                    t.flipX = (i & 1) == 1; // every second tile mirrored
+                    t.transform.position = new Vector3(left + tile.x * (i + 0.5f), centre.y, transform.position.z);
+                    t.transform.localScale = new Vector3(tile.x / image.x, tile.y / image.y, 1f);
+                }
+                DisplayedRect = new Rect(left, centre.y - tile.y * 0.5f, mapWidth, tile.y);
             }
 
             HasFitted = true;
             Fitted?.Invoke(this);
+        }
+
+        // Grows or shrinks the pool of tile renderers (extra ones are hidden, not destroyed).
+        private void SetTileCount(int count)
+        {
+            while (_tiles.Count < count)
+            {
+                var go = new GameObject($"Tile {_tiles.Count}");
+                go.transform.SetParent(transform, false);
+                var r = go.AddComponent<SpriteRenderer>();
+                r.sharedMaterial = _renderer.sharedMaterial;
+                r.sortingLayerID = _renderer.sortingLayerID;
+                r.sortingOrder = GameConfig.Instance.MapSortingOrder;
+                _tiles.Add(r);
+            }
+            for (int i = 0; i < _tiles.Count; i++) _tiles[i].gameObject.SetActive(i < count);
         }
     }
 }

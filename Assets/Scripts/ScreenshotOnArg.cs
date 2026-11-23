@@ -41,6 +41,13 @@ public class ScreenshotOnArg : MonoBehaviour
         // default 3). Combine with --start-wave and --swarm (the swarm still applies to the later waves). Needs the map to have a
         // row for the kind (map 1 does). Absent in a normal run.
         ReadSpawnArg();
+        // Story 047: --camera-x <0..1> holds this machine's camera at that fraction of the map width (0 = left end, 1 = right end;
+        // clamped so the view stays on the map); --player-x <0..1> spawns this machine's own player at that fraction of the map
+        // width. Each machine reads its own arguments (give them to the host and to a client alike). Absent in a normal run.
+        if (float.TryParse(Arg("--camera-x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cameraX))
+            LastWave.Map.CameraFollow.DebugCameraFraction = Mathf.Clamp01(cameraX);
+        if (float.TryParse(Arg("--player-x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float playerX))
+            LastWave.Player.PlayerMovement.DebugSpawnFraction = Mathf.Clamp01(playerX);
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

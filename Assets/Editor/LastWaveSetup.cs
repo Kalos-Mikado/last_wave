@@ -244,6 +244,9 @@ namespace LastWave.EditorTools
             {
                 if (map == null) continue;
                 map.Background = FillMapTexture(map, map.Background, $"Assets/Art/Maps/{map.BackgroundName}.png", false);
+                // Story 047: the seamless middle tile, only when its file exists (maps 2 and 3 have none yet: Background is tiled).
+                string middlePath = $"Assets/Art/Maps/{map.BackgroundName}-middle.png";
+                if (map.MiddleTile == null && AssetImporter.GetAtPath(middlePath) is TextureImporter) map.MiddleTile = LoadTexture(middlePath);
                 string baseFolder = $"Assets/Art/Base/{map.ArtFolder}";
                 map.BaseIntact = FillMapTexture(map, map.BaseIntact, $"{baseFolder}/base-intact.png", true);
                 map.BaseDamaged = FillMapTexture(map, map.BaseDamaged, $"{baseFolder}/base-damaged.png", true);
@@ -1002,6 +1005,10 @@ namespace LastWave.EditorTools
             if (enemyPrefab != null)
             {
                 // The base: BaseHealth (scene object, no NetworkObject) owns its health, look and bar (story 004).
+                // Story 047: this machine's camera follows its own player across the wide map (Game scene only).
+                cameraObject.AddComponent<CameraFollow>();
+                new GameObject("Minimap").AddComponent<Minimap>();
+
                 var baseMarker = new GameObject("Base");
                 var baseConfig = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigPath);
                 baseMarker.transform.position = baseConfig.BasePosition; // far left, vertically centred (story 009)
