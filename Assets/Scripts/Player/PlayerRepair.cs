@@ -1,5 +1,6 @@
 using LastWave.Base;
 using LastWave.Config;
+using LastWave.Defences;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -51,7 +52,7 @@ namespace LastWave.Player
         /// damaged base in repair range, on this machine's copy of the positions (the same test the owner uses for E).
         /// </summary>
         public bool HasInteractTarget =>
-            IsStandingOrUnknown() && (FindReviveTarget() != null || (_base != null && _base.NeedsRepair && InRange()));
+            IsStandingOrUnknown() && (FindReviveTarget() != null || CanRepairOnServer());
 
         /// <summary>
         /// Story 017, for the hand or wrench icon: true when a downed friend is in revive range on this machine's copy of
@@ -106,6 +107,12 @@ namespace LastWave.Player
                         target.ServerHoldRevive(Time.deltaTime * (_upgrades != null ? _upgrades.ReviveSpeedMultiplier : 1f));
                         active = true;
                     }
+                    else if (FindRepairableDefence() is Defence defence && (!WallRepairable() || defence.DistanceTo(transform.position) <= _base.DistanceTo(transform.position)))
+                    {
+                        // Story 049: the nearest damaged slot defence in range (a damaged wall further away does not take E from it).
+                        defence.ServerRepair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime);
+                        active = true;
+                    }
                     else if (_base != null && InRange())
                     {
                         _base.Repair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime);
@@ -135,7 +142,31 @@ namespace LastWave.Player
 
         private bool CanRepairOnServer()
         {
+            return WallRepairable() || FindRepairableDefence() != null;
+        }
+
+        private bool WallRepairable()
+        {
             return _base != null && _base.NeedsRepair && InRange();
+        }
+
+        // Story 049: the nearest damaged slot turret or barricade within the repair range, or null.
+        private Defence FindRepairableDefence()
+        {
+            float range = GameConfig.Instance.RepairRange;
+            Defence best = null;
+            float bestDistance = range;
+            var all = Defence.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var defence = all[i];
+                if (defence == null || !defence.IsSpawned || !defence.NeedsRepair) continue;
+                float distance = defence.DistanceTo(transform.position);
+                if (distance > bestDistance) continue;
+                bestDistance = distance;
+                best = defence;
+            }
+            return best;
         }
 
         private bool InRange()

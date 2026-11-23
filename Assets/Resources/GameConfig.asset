@@ -315,6 +315,13 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1074}
     BaseOutlineCenterPixels: {x: 626, y: 626, z: 627}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    SlotOffsets:
+    - {x: 1.6, y: -3.75}
+    - {x: 1.6, y: -2.25}
+    - {x: 1.6, y: -0.75}
+    - {x: 1.6, y: 0.75}
+    - {x: 1.6, y: 2.25}
+    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 170
       FeetGapPixels: 43
@@ -441,6 +448,13 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1075, y: 1075, z: 1073}
     BaseOutlineCenterPixels: {x: 627, y: 626, z: 626}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    SlotOffsets:
+    - {x: 1.6, y: -3.75}
+    - {x: 1.6, y: -2.25}
+    - {x: 1.6, y: -0.75}
+    - {x: 1.6, y: 0.75}
+    - {x: 1.6, y: 2.25}
+    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 185
       FeetGapPixels: 46
@@ -479,6 +493,13 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1075}
     BaseOutlineCenterPixels: {x: 626, y: 627, z: 627}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
+    SlotOffsets:
+    - {x: 1.6, y: -3.75}
+    - {x: 1.6, y: -2.25}
+    - {x: 1.6, y: -0.75}
+    - {x: 1.6, y: 0.75}
+    - {x: 1.6, y: 2.25}
+    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 200
       FeetGapPixels: 54
@@ -882,3 +903,75 @@ MonoBehaviour:
   ShopToastFontSize: 30
   ShopToastColor: {r: 0.55, g: 1, b: 0.55, a: 1}
   ShopToastErrorColor: {r: 1, g: 0.5, b: 0.45, a: 1}
+  DefencePrices: 640000003c0000002800000050000000
+  DefenceNames:
+  - Slot turret
+  - Barricade
+  - Mine
+  - Heal station
+  DefenceDescriptions:
+  - Shoots the nearest enemy in range
+  - Blocks enemies until they break it
+  - Explodes when an enemy steps on it (once)
+  - Heals players standing close
+  DefenceHealth: 78000000c80000000000000000000000
+  DefenceImageSizes: {x: 1.7, y: 1.7, z: 1.3, w: 1.5}
+  DefencePivots:
+  - {x: 0.5, y: 0.03}
+  - {x: 0.5, y: 0.04}
+  - {x: 0.5, y: 0.36}
+  - {x: 0.5, y: 0.035}
+  DefenceColliderSizes:
+  - {x: 1.2, y: 0.7}
+  - {x: 0.9, y: 1.2}
+  - {x: 0.7, y: 0.5}
+  - {x: 0.9, y: 0.8}
+  DefenceSortingOrder: -1
+  SlotMarkerSortingOrder: -2
+  DefenceGunImageSize: 1.3
+  DefenceGunOffset: {x: 0, y: 0.65}
+  DefenceGunTurnSpeed: 900
+  DefenceMuzzleDistance: 0.7
+  SlotTurretDamage: 10
+  SlotTurretShotsPerSecond: 2.5
+  SlotTurretRange: 7
+  MineTriggerRadius: 0.9
+  MineBlastRadius: 2.2
+  MineBlastDamage: 60
+  MineEdgeDamageFraction: 0.4
+  HealStationRange: 2.5
+  HealStationPerSecond: 8
+  HealFxSize: 5
+  HealFxFps: 12
+  HealFxFrames: 15
+  ExplosionFxSize: 4.5
+  ExplosionFxFps: 18
+  ExplosionFxFrames: 15
+  DefenceDestroyFxScale: 0.5
+  DefenceRepairFactor: 1
+  DefenceSellFraction: 0.5
+  SlotMarkerSize: 0.7
+  SlotMarkerColor: {r: 1, g: 1, b: 1, a: 0.45}
+  SlotMarkerHighlightColor: {r: 0.55, g: 1, b: 0.55, a: 0.9}
+  SlotMarkerHoverColor: {r: 1, g: 0.9, b: 0.3, a: 1}
+  SlotMarkerHighlightScale: 1.25
+  SlotPickRadius: 0.8
+  DefencePickPadding: 0.25
+  DefenceBarSize: {x: 80, y: 16}
+  DefenceBarOffsetY: 1.3
+  ShopDefenceTitle: Slot defences
+  ShopDefenceTitleFontSize: 20
+  ShopDefenceButtonHeight: 48
+  PlaceHintFormat: 'Place {0}: click a free slot  (Esc or right click: cancel)'
+  PlaceHintFontSize: 26
+  PlaceHintTop: 250
+  PlaceHintColor: {r: 1, g: 0.92, b: 0.5, a: 1}
+  DefencePlacedFormat: 'Placed: {0}'
+  DefenceSoldFormat: 'Sold: {0} (+{1})'
+  DefenceSlotTakenText: That slot is taken
+  DefenceNoFreeSlotText: No free slot
+  DefenceInvalidText: Cannot do that
+  SellButtonFormat: Sell +{0}
+  SellButtonSize: {x: 150, y: 44}
+  SellButtonFontSize: 20
+  SellButtonOffsetY: 1.6

@@ -144,6 +144,34 @@ namespace LastWave.Flow
         /// <summary>True when <see cref="ToastText"/> is a refusal (drawn in the error colour).</summary>
         public bool ToastIsError => _toastIsError;
 
+        /// <summary>Story 049, server only: takes <paramref name="price"/> from the team cash. False (nothing taken) on a client, with a bad price or too little cash.</summary>
+        /// <param name="price">Cash to take, 0 or more.</param>
+        public bool ServerTrySpend(int price)
+        {
+            if (!Online || !_network.IsServer || price < 0 || _cash < price) return false;
+            SetServerState(_cash - price, _resting);
+            return true;
+        }
+
+        /// <summary>Story 049, server only: adds cash (a sold defence's refund). Ignored on a client.</summary>
+        /// <param name="amount">Cash to add.</param>
+        public void ServerRefund(int amount)
+        {
+            if (!Online || !_network.IsServer || amount <= 0) return;
+            SetServerState(_cash + amount, _resting);
+        }
+
+        /// <summary>Story 049: shows a toast with free text in the shop panel's toast line (defence results).</summary>
+        /// <param name="text">The text.</param>
+        /// <param name="isError">Draw it in the error colour.</param>
+        public void ShowToastText(string text, bool isError)
+        {
+            if (_config == null) _config = GameConfig.Instance;
+            _toast = text;
+            _toastIsError = isError;
+            _toastUntil = Time.unscaledTime + _config.ShopToastSeconds;
+        }
+
         private bool Online => _network != null && _network.IsListening;
 
         private void Start()
@@ -388,6 +416,7 @@ namespace LastWave.Flow
         private void HandleOutcomeChanged(GameResult result)
         {
             TempTurret.DestroyAll();
+            if (result == GameResult.None && Online && _network.IsServer) LastWave.Defences.Defence.ServerDespawnAll(); // story 049: Restart frees every slot
             if (!Online || !_network.IsServer) return;
             _serverTurrets.Clear();
             SetServerState(0, false);

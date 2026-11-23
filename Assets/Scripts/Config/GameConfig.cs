@@ -324,6 +324,17 @@ namespace LastWave.Config
         /// <summary>Per state: the image row (from the top) where the base's hitbox stops; the foundation patch below it stays walkable.</summary>
         public Vector3 BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f);
 
+        /// <summary>
+        /// Story 049: the six slots in front of the wall where bought defences stand, as offsets from the wall's front face
+        /// (<see cref="GameConfig.WallFrontWorldX"/>, y 0): x just right of the wall, y spread over its height. Slot index i is the same
+        /// slot on every map; on a map change defences keep their index and move to the new map's position.
+        /// </summary>
+        public Vector2[] SlotOffsets =
+        {
+            new Vector2(1.6f, -3.75f), new Vector2(1.6f, -2.25f), new Vector2(1.6f, -0.75f),
+            new Vector2(1.6f, 0.75f), new Vector2(1.6f, 2.25f), new Vector2(1.6f, 3.75f),
+        };
+
         /// <summary>Look and hitbox of a normal enemy of this map.</summary>
         public EnemyLookDefinition NormalLook = new EnemyLookDefinition { PixelsPerUnit = 170f, FeetGapPixels = 43f, ColliderSize = new Vector2(0.9f, 0.65f) };
 
@@ -2273,6 +2284,182 @@ namespace LastWave.Config
 
         /// <summary>Story 042: toast colour for a refused purchase.</summary>
         public Color ShopToastErrorColor = new Color(1f, 0.5f, 0.45f, 1f);
+
+        // ---- Story 049: slot defences (design/game-brief.md Feature 49). Arrays are in DefenceKind order: turret, barricade, mine, heal station ----
+
+        /// <summary>Story 049: price of each slot defence in team cash (turret, barricade, mine, heal station).</summary>
+        public int[] DefencePrices = { 100, 60, 40, 80 };
+
+        /// <summary>Story 049: shop name of each slot defence.</summary>
+        public string[] DefenceNames = { "Slot turret", "Barricade", "Mine", "Heal station" };
+
+        /// <summary>Story 049: one line under each slot defence's shop button.</summary>
+        public string[] DefenceDescriptions =
+        {
+            "Shoots the nearest enemy in range",
+            "Blocks enemies until they break it",
+            "Explodes when an enemy steps on it (once)",
+            "Heals players standing close",
+        };
+
+        /// <summary>Story 049: health of each defence; 0 = cannot be hurt (mine and heal station are not targets).</summary>
+        public int[] DefenceHealth = { 120, 200, 0, 0 };
+
+        /// <summary>Story 049: world width of each defence's whole (square) picture: x turret base, y barricade, z mine, w heal station.</summary>
+        public Vector4 DefenceImageSizes = new Vector4(1.7f, 1.7f, 1.3f, 1.5f);
+
+        /// <summary>Story 049: pivot (0-1 in the picture) of each defence picture: the bottom of the drawn art, at the slot.</summary>
+        public Vector2[] DefencePivots = { new Vector2(0.5f, 0.03f), new Vector2(0.5f, 0.04f), new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.035f) };
+
+        /// <summary>Story 049: hitbox of each defence in world units (sits on the slot, bottom at the slot). Enemies stop at the turret and barricade box; players and bullets pass through (triggers).</summary>
+        public Vector2[] DefenceColliderSizes = { new Vector2(1.2f, 0.7f), new Vector2(0.9f, 1.2f), new Vector2(0.7f, 0.5f), new Vector2(0.9f, 0.8f) };
+
+        /// <summary>Story 049: sorting order of defences (above the wall and shadows, below characters).</summary>
+        public int DefenceSortingOrder = -1;
+
+        /// <summary>Story 049: sorting order of the empty-slot markers.</summary>
+        public int SlotMarkerSortingOrder = -2;
+
+        /// <summary>Story 049: world width of the turret gun's whole picture.</summary>
+        [Min(0.1f)] public float DefenceGunImageSize = 1.3f;
+
+        /// <summary>Story 049: where the gun's turning point sits above the turret's slot point, world units.</summary>
+        public Vector2 DefenceGunOffset = new Vector2(0f, 0.65f);
+
+        /// <summary>Story 049: degrees per second the gun turns to a new target.</summary>
+        [Min(1f)] public float DefenceGunTurnSpeed = 900f;
+
+        /// <summary>Story 049: distance from the gun's turning point to where its bullets appear, world units.</summary>
+        [Min(0f)] public float DefenceMuzzleDistance = 0.7f;
+
+        /// <summary>Story 049: damage of one slot-turret bullet (the same Bullet as a player's).</summary>
+        [Min(1)] public int SlotTurretDamage = 10;
+
+        /// <summary>Story 049: shots per second of a slot turret.</summary>
+        [Min(0.1f)] public float SlotTurretShotsPerSecond = 2.5f;
+
+        /// <summary>Story 049: world units a slot turret reaches (to the enemy's centre).</summary>
+        [Min(0.5f)] public float SlotTurretRange = 7f;
+
+        /// <summary>Story 049: a mine goes off when an enemy's centre is within this distance of it.</summary>
+        [Min(0.1f)] public float MineTriggerRadius = 0.9f;
+
+        /// <summary>Story 049: radius of a mine's blast, world units.</summary>
+        [Min(0.1f)] public float MineBlastRadius = 2.2f;
+
+        /// <summary>Story 049: damage of a mine's blast at its centre.</summary>
+        [Min(1)] public int MineBlastDamage = 60;
+
+        /// <summary>Story 049: share of the blast damage dealt at the blast's edge (falls off linearly from the centre).</summary>
+        [Range(0f, 1f)] public float MineEdgeDamageFraction = 0.4f;
+
+        /// <summary>Story 049: a heal station heals standing players within this distance of it, world units.</summary>
+        [Min(0.1f)] public float HealStationRange = 2.5f;
+
+        /// <summary>Story 049: health per second a heal station gives each player in range.</summary>
+        [Min(0.1f)] public float HealStationPerSecond = 8f;
+
+        /// <summary>Story 049: world size of one cell of the heal effect sheet (4 x 4 cells), looped while a player is in range.</summary>
+        [Min(0.1f)] public float HealFxSize = 5f;
+
+        /// <summary>Story 049: frames per second of the heal effect.</summary>
+        [Min(1f)] public float HealFxFps = 12f;
+
+        /// <summary>Story 049: frames of the heal effect sheet that are played (the last cells are nearly empty).</summary>
+        [Range(1, 16)] public int HealFxFrames = 15;
+
+        /// <summary>Story 049: world size of one cell of the explosion sheet (4 x 4 cells).</summary>
+        [Min(0.1f)] public float ExplosionFxSize = 4.5f;
+
+        /// <summary>Story 049: frames per second of the explosion effect.</summary>
+        [Min(1f)] public float ExplosionFxFps = 18f;
+
+        /// <summary>Story 049: frames of the explosion sheet that are played.</summary>
+        [Range(1, 16)] public int ExplosionFxFrames = 15;
+
+        /// <summary>Story 049: size of the puff when a turret or barricade is destroyed, as a share of <see cref="ExplosionFxSize"/>.</summary>
+        [Range(0.1f, 2f)] public float DefenceDestroyFxScale = 0.5f;
+
+        /// <summary>Story 049: repair speed on a defence as a multiple of the player's wall repair rate (hold E).</summary>
+        [Min(0.1f)] public float DefenceRepairFactor = 1f;
+
+        /// <summary>Story 049: share of the price paid back when a defence is sold during the rest.</summary>
+        [Range(0f, 1f)] public float DefenceSellFraction = 0.5f;
+
+        /// <summary>Story 049: world diameter of an empty-slot marker.</summary>
+        [Min(0.1f)] public float SlotMarkerSize = 0.7f;
+
+        /// <summary>Story 049: colour of an empty-slot marker.</summary>
+        public Color SlotMarkerColor = new Color(1f, 1f, 1f, 0.45f);
+
+        /// <summary>Story 049: marker colour while a defence is being placed (every free slot).</summary>
+        public Color SlotMarkerHighlightColor = new Color(0.55f, 1f, 0.55f, 0.9f);
+
+        /// <summary>Story 049: marker colour of the free slot under the mouse while placing.</summary>
+        public Color SlotMarkerHoverColor = new Color(1f, 0.9f, 0.3f, 1f);
+
+        /// <summary>Story 049: marker scale while a defence is being placed.</summary>
+        [Min(1f)] public float SlotMarkerHighlightScale = 1.25f;
+
+        /// <summary>Story 049: the mouse picks a free slot within this world distance of it.</summary>
+        [Min(0.1f)] public float SlotPickRadius = 0.8f;
+
+        /// <summary>Story 049: the mouse picks a placed defence within this world distance of its hitbox (to sell it).</summary>
+        [Min(0f)] public float DefencePickPadding = 0.25f;
+
+        /// <summary>Story 049: health bar of a damaged defence (width, height), reference pixels.</summary>
+        public Vector2 DefenceBarSize = new Vector2(80f, 16f);
+
+        /// <summary>Story 049: how far above a defence's slot point its health bar sits, world units.</summary>
+        public float DefenceBarOffsetY = 1.3f;
+
+        /// <summary>Story 049: heading of the defence part of the team shop panel.</summary>
+        public string ShopDefenceTitle = "Slot defences";
+
+        /// <summary>Story 049: font size of that heading, reference pixels.</summary>
+        [Min(8)] public int ShopDefenceTitleFontSize = 20;
+
+        /// <summary>Story 049: height of a slot-defence shop button, reference pixels.</summary>
+        [Min(16f)] public float ShopDefenceButtonHeight = 48f;
+
+        /// <summary>Story 049: the hint while a defence is being placed; {0} is its name.</summary>
+        public string PlaceHintFormat = "Place {0}: click a free slot  (Esc or right click: cancel)";
+
+        /// <summary>Story 049: font size of the placing hint, reference pixels.</summary>
+        [Min(8)] public int PlaceHintFontSize = 26;
+
+        /// <summary>Story 049: distance from the top of the screen to the placing hint, reference pixels.</summary>
+        [Min(0f)] public float PlaceHintTop = 250f;
+
+        /// <summary>Story 049: colour of the placing hint.</summary>
+        public Color PlaceHintColor = new Color(1f, 0.92f, 0.5f, 1f);
+
+        /// <summary>Story 049: toast after a defence is placed; {0} is its name.</summary>
+        public string DefencePlacedFormat = "Placed: {0}";
+
+        /// <summary>Story 049: toast after a defence is sold; {0} is its name, {1} the cash paid back.</summary>
+        public string DefenceSoldFormat = "Sold: {0} (+{1})";
+
+        /// <summary>Story 049: toast when the chosen slot already holds a defence.</summary>
+        public string DefenceSlotTakenText = "That slot is taken";
+
+        /// <summary>Story 049: toast when every slot is taken (the shop button does nothing).</summary>
+        public string DefenceNoFreeSlotText = "No free slot";
+
+        /// <summary>Story 049: toast for a request the server cannot make sense of.</summary>
+        public string DefenceInvalidText = "Cannot do that";
+
+        /// <summary>Story 049: text on the Sell button over a selected defence; {0} is the cash it pays back.</summary>
+        public string SellButtonFormat = "Sell +{0}";
+
+        /// <summary>Story 049: size of the Sell button, reference pixels.</summary>
+        public Vector2 SellButtonSize = new Vector2(150f, 44f);
+
+        /// <summary>Story 049: font size of the Sell button, reference pixels.</summary>
+        [Min(8)] public int SellButtonFontSize = 20;
+
+        /// <summary>Story 049: how far above the defence's slot point the Sell button's lower edge sits, world units (above the health bar).</summary>
+        public float SellButtonOffsetY = 1.6f;
 
         private static GameConfig _instance;
 
