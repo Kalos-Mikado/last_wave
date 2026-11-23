@@ -6,8 +6,7 @@ namespace LastWave.Progress
     /// <summary>
     /// Story 027: the player's saved progress on THIS machine: the highest unlocked map (PlayerPrefs). Map 1 is open from the
     /// start; winning a map in Free Play unlocks the next one (<see cref="RecordMapWin"/>, called by <c>GameOutcome</c> on the
-    /// host or solo machine only, so a joining client's machine never unlocks from a win it did not host). Stage wins
-    /// (Campaign, story 028) do not call it. Two copies of the game on one PC share the same saved value.
+    /// host machine only, so a joining client's machine never unlocks from a win it did not host). Two copies of the game on one PC share the same saved value.
     /// </summary>
     /// <example>
     /// <code>

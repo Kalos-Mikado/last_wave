@@ -124,109 +124,6 @@ namespace LastWave.Config
     }
 
     /// <summary>
-    /// Story 026: an explicit wave that replaces the ramp's row for one wave of a stage (see <see cref="StageDefinition.WaveOverrides"/>).
-    /// </summary>
-    [System.Serializable]
-    public sealed class StageWaveOverride
-    {
-        /// <summary>1-based wave number inside the stage that this row replaces.</summary>
-        [Min(1)] public int Wave = 1;
-
-        /// <summary>The wave used instead of the ramp's row.</summary>
-        public WaveDefinition Definition = new WaveDefinition();
-    }
-
-    /// <summary>
-    /// Story 026 (<c>design/game-brief.md</c> Feature 26): one stage of a map. The waves are described by a compact ramp that
-    /// <see cref="BuildWaves"/> expands into <see cref="WaveCount"/> <see cref="WaveDefinition"/> rows: wave n (1-based) gets
-    /// <c>StartCount + CountStep * (n - 1)</c> enemies, <c>StartSpeed + SpeedStep * (n - 1)</c> speed,
-    /// <c>Health + HealthStep * (n - 1)</c> health and <c>SpawnInterval + SpawnIntervalStep * (n - 1)</c> seconds between spawns.
-    /// A <see cref="WaveOverrides"/> row replaces the ramp's row for its wave. Bosses are listed in <see cref="Bosses"/>
-    /// with <see cref="BossDefinition.Wave"/> as the wave number INSIDE this stage. Winning the stage means clearing its last
-    /// wave (and the boss, when that wave has a game-ending <see cref="EnemyKind.Boss"/>).
-    /// </summary>
-    [System.Serializable]
-    public sealed class StageDefinition
-    {
-        /// <summary>Name shown in the stage list (stories 027/028).</summary>
-        public string DisplayName = "Stage 1";
-
-        /// <summary>Number of waves the ramp expands into (brief: 5).</summary>
-        [Min(1)] public int WaveCount = 5;
-
-        /// <summary>Enemies in wave 1 of the ramp.</summary>
-        [Min(1)] public int StartCount = 4;
-
-        /// <summary>Enemies added per wave (may be negative; a wave never has fewer than 1).</summary>
-        public int CountStep = 2;
-
-        /// <summary>Enemy speed in wave 1, world units per second.</summary>
-        [Min(0f)] public float StartSpeed = 1.5f;
-
-        /// <summary>Speed added per wave.</summary>
-        public float SpeedStep = 0.1f;
-
-        /// <summary>Enemy health in wave 1, in points.</summary>
-        [Min(1)] public int Health = 20;
-
-        /// <summary>Health added per wave.</summary>
-        public int HealthStep = 0;
-
-        /// <summary>Seconds between two spawns in wave 1.</summary>
-        [Min(0.05f)] public float SpawnInterval = 1f;
-
-        /// <summary>Seconds added to the spawn interval per wave (negative = faster).</summary>
-        public float SpawnIntervalStep = -0.05f;
-
-        /// <summary>Edges the stage's enemies spawn on (lane layout: the right edge).</summary>
-        public SpawnEdges Edges = SpawnEdges.Right;
-
-        /// <summary>Optional explicit waves that replace the ramp's row for their wave number.</summary>
-        public StageWaveOverride[] WaveOverrides = new StageWaveOverride[0];
-
-        /// <summary>Mini-boss and boss entries; <see cref="BossDefinition.Wave"/> counts waves inside this stage. Stage 3 of a map has a mini-boss in its last wave, stage 5 the map's boss.</summary>
-        public BossDefinition[] Bosses = new BossDefinition[0];
-
-        /// <summary>Story shown before the stage (story 029). Empty and unused for now.</summary>
-        [TextArea] public string StoryBefore = "";
-
-        /// <summary>Story shown after the stage is cleared (story 029). Empty and unused for now.</summary>
-        [TextArea] public string StoryAfter = "";
-
-        /// <summary>Battlefield props placed on the map for this stage (story 030). Empty and unused for now.</summary>
-        public string[] BattlefieldProps = new string[0];
-
-        /// <summary>Special enemies that join this stage (story 031). Empty and unused for now.</summary>
-        public string[] SpecialEnemies = new string[0];
-
-        /// <summary>Expands the ramp (and overrides) into the stage's waves, in order. Allocates; call once per match, not per frame.</summary>
-        public WaveDefinition[] BuildWaves()
-        {
-            int count = Mathf.Max(1, WaveCount);
-            var waves = new WaveDefinition[count];
-            for (int i = 0; i < count; i++)
-            {
-                waves[i] = new WaveDefinition
-                {
-                    Count = Mathf.Max(1, StartCount + CountStep * i),
-                    Speed = Mathf.Max(0f, StartSpeed + SpeedStep * i),
-                    Health = Mathf.Max(1, Health + HealthStep * i),
-                    Edges = Edges,
-                    SpawnInterval = Mathf.Max(0.05f, SpawnInterval + SpawnIntervalStep * i),
-                };
-            }
-            if (WaveOverrides != null)
-            {
-                foreach (var row in WaveOverrides)
-                {
-                    if (row != null && row.Definition != null && row.Wave >= 1 && row.Wave <= count) waves[row.Wave - 1] = row.Definition;
-                }
-            }
-            return waves;
-        }
-    }
-
-    /// <summary>
     /// Story 026: one difficulty level. Every multiplier is applied to the chosen wave set when a match starts; 1 changes
     /// nothing, so Medium (all 1) plays exactly the table as written.
     /// </summary>
@@ -251,7 +148,7 @@ namespace LastWave.Config
 
     /// <summary>
     /// Story 026: everything that belongs to one map: its pictures, the measured numbers that depend on those pictures, its
-    /// Free Play wave set and its stages. A new map is a new entry in <see cref="GameConfig.Maps"/> plus art; either drag the
+    /// Free Play wave set. A new map is a new entry in <see cref="GameConfig.Maps"/> plus art; either drag the
     /// textures in or put them at the paths <c>LastWaveSetup</c> fills empty references from
     /// (<c>Art/Maps/&lt;BackgroundName&gt;.png</c>, <c>Art/Base/&lt;ArtFolder&gt;/base-intact|damaged|destroyed.png</c>,
     /// <c>Art/Enemies/&lt;ArtFolder&gt;/basic|miniboss|boss.png</c>) and run <c>Last Wave &gt; Build Scenes and Prefabs</c>.
@@ -327,9 +224,6 @@ namespace LastWave.Config
 
         /// <summary>Free Play mini-boss and boss entries of this map. Empty: <see cref="GameConfig.Bosses"/> is used (only when <see cref="FreePlayWaves"/> is empty too).</summary>
         public BossDefinition[] FreePlayBosses = new BossDefinition[0];
-
-        /// <summary>The map's stages in order (brief: 5), for Campaign.</summary>
-        public StageDefinition[] Stages = new StageDefinition[0];
 
         /// <summary>The look and hitbox for an enemy kind on this map.</summary>
         /// <param name="kind">Enemy kind.</param>
@@ -900,12 +794,12 @@ namespace LastWave.Config
             new BossDefinition { Wave = 10, Kind = EnemyKind.Boss,     Size = 3f, Health = 1000, Speed = 0.7f, PlayerDamage = 35, BaseDamage = 50, Edge = SpawnEdges.Right },
         };
 
-        // ---- Story 026: maps, stages, Free Play and difficulty (design/game-brief.md Features 26-28) ----
+        // ---- Story 026: maps, Free Play and difficulty (design/game-brief.md Features 26-28) ----
         // Like the earlier blocks, these defaults apply when an older GameConfig.asset lacks the fields; LastWaveSetup then
         // writes them into the asset and fills the empty texture references from each map's ArtFolder / BackgroundName.
 
         /// <summary>
-        /// The maps, in order (brief: 3). Each holds its pictures, its measured look numbers, its Free Play set and its stages.
+        /// The maps, in order (brief: 3). Each holds its pictures, its measured look numbers, its Free Play set.
         /// Map 1 carries exactly the numbers the game used before story 026. Adding a map is data only: a new entry plus art.
         /// </summary>
         public MapDefinition[] Maps = DefaultMaps();
@@ -925,7 +819,7 @@ namespace LastWave.Config
         [Min(0)] public int DefaultDifficultyIndex = 1;
 
         // The three default maps. Map 1 is the pre-026 game; maps 2 and 3 use numbers measured from their art
-        // (LastWaveSetup.MeasureMapArt) and harder stage ramps.
+        // (LastWaveSetup.MeasureMapArt).
         private static MapDefinition[] DefaultMaps()
         {
             return new[]
@@ -933,7 +827,6 @@ namespace LastWave.Config
                 new MapDefinition
                 {
                     DisplayName = "Jungle Outpost", ArtFolder = "Map1", BackgroundName = "map1",
-                    Stages = DefaultStages(1f, 0f, 0, 1f, 1f),
                 },
                 new MapDefinition
                 {
@@ -946,7 +839,6 @@ namespace LastWave.Config
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 185f, FeetGapPixels = 46f, ColliderSize = new Vector2(0.9f, 0.6f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 21f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 228f, FeetGapPixels = 42f, ColliderSize = new Vector2(0.9f, 0.65f), AnimationSpeed = 0.45f },
-                    Stages = DefaultStages(1.25f, 0.2f, 10, 1.5f, 1.25f),
                 },
                 new MapDefinition
                 {
@@ -959,53 +851,8 @@ namespace LastWave.Config
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 54f, ColliderSize = new Vector2(0.9f, 0.53f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 178f, FeetGapPixels = 29f, ColliderSize = new Vector2(0.9f, 1.03f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 230f, FeetGapPixels = 26f, ColliderSize = new Vector2(0.9f, 0.82f), AnimationSpeed = 0.45f },
-                    Stages = DefaultStages(1.5f, 0.4f, 20, 2f, 1.5f),
                 },
             };
-        }
-
-        // Five stages of a map. The rows are map 1 (stage 1 is about today's waves 1-4, stage 5 ends near today's wave 8);
-        // a harder map scales the counts, adds speed and health, and scales boss health and damage.
-        private static StageDefinition[] DefaultStages(float countScale, float speedAdd, int healthAdd, float bossHealthScale, float damageScale)
-        {
-            // start count, count step, start speed, speed step, health, spawn interval, interval step
-            float[,] rows =
-            {
-                { 4,  2, 1.5f, 0.1f, 20, 1.0f, -0.05f },
-                { 6,  2, 1.6f, 0.1f, 20, 0.9f, -0.05f },
-                { 8,  2, 1.7f, 0.1f, 30, 0.8f, -0.05f },
-                { 10, 3, 1.9f, 0.1f, 30, 0.7f, -0.04f },
-                { 12, 3, 2.1f, 0.1f, 40, 0.6f, -0.03f },
-            };
-            var stages = new StageDefinition[5];
-            for (int s = 0; s < 5; s++)
-            {
-                var stage = new StageDefinition
-                {
-                    DisplayName = $"Stage {s + 1}",
-                    StartCount = Mathf.Max(1, Mathf.RoundToInt(rows[s, 0] * countScale)),
-                    CountStep = Mathf.Max(1, Mathf.RoundToInt(rows[s, 1] * countScale)),
-                    StartSpeed = rows[s, 2] + speedAdd,
-                    SpeedStep = rows[s, 3],
-                    Health = (int)rows[s, 4] + healthAdd,
-                    SpawnInterval = rows[s, 5],
-                    SpawnIntervalStep = rows[s, 6],
-                };
-                if (s == 2)
-                {
-                    stage.Bosses = new[] { new BossDefinition { Wave = 5, Kind = EnemyKind.MiniBoss, Size = 2f,
-                        Health = Mathf.RoundToInt(300 * bossHealthScale), Speed = 0.8f + speedAdd * 0.5f,
-                        PlayerDamage = Mathf.RoundToInt(20 * damageScale), BaseDamage = Mathf.RoundToInt(25 * damageScale), Edge = SpawnEdges.Right } };
-                }
-                else if (s == 4)
-                {
-                    stage.Bosses = new[] { new BossDefinition { Wave = 5, Kind = EnemyKind.Boss, Size = 3f,
-                        Health = Mathf.RoundToInt(1000 * bossHealthScale), Speed = 0.7f + speedAdd * 0.5f,
-                        PlayerDamage = Mathf.RoundToInt(35 * damageScale), BaseDamage = Mathf.RoundToInt(50 * damageScale), Edge = SpawnEdges.Right } };
-                }
-                stages[s] = stage;
-            }
-            return stages;
         }
 
         /// <summary>Name shown on the health bar of a <see cref="EnemyKind.MiniBoss"/>.</summary>
@@ -1453,52 +1300,19 @@ namespace LastWave.Config
         /// <summary>Story 022: last button on the room and How to Play pages; returns to the Main Menu.</summary>
         public string MenuBackText = "Back";
 
-        // ---- Story 025: offline solo ----
-
-        /// <summary>Story 025: panel text while the local host starts.</summary>
-        public string SoloStartingText = "Starting solo game...";
-
-        /// <summary>Story 025: message when the local host could not start (no free port, transport missing).</summary>
-        public string SoloStartFailedText = "Could not start the offline game. Please try again.";
-
-        /// <summary>Story 025: lobby line in place of the room code and player count in a solo game.</summary>
-        public string LobbySoloText = "Offline solo game";
-
-        /// <summary>Story 025: Game scene strip text (top right) in a solo game.</summary>
-        public string RoomStripOfflineText = "Offline";
+        // ---- Story 025: online timeout ----
 
         /// <summary>Story 025: message when Create room / Join room cannot reach the online service in time, or the network is down.</summary>
-        public string OnlineUnreachableText = "Could not reach the online service. Check your internet, or play Solo (offline).";
+        public string OnlineUnreachableText = "Could not reach the online service. Check your internet and try again.";
 
-        /// <summary>Story 025: message when Create room, Join room or Solo is pressed while a timed-out online attempt is still being cleaned up.</summary>
+        /// <summary>Story 025: message when Create room or Join room is pressed while a timed-out online attempt is still being cleaned up.</summary>
         public string OnlineCleanupText = "Cleaning up the last online attempt... Try again in a moment.";
 
         /// <summary>Story 025: seconds the online sign-in, and then the session create or join, may each take before giving up.</summary>
         [Min(1f)] public float OnlineTimeoutSeconds = 15f;
 
-        /// <summary>Story 025: lowest loopback port a solo game tries.</summary>
-        [Min(1024)] public int SoloPortMin = 30000;
-
-        /// <summary>Story 025: highest loopback port a solo game tries.</summary>
-        [Min(1024)] public int SoloPortMax = 45000;
-
-        /// <summary>Story 025: how many random ports a solo start tries before it gives up.</summary>
-        [Min(1)] public int SoloPortAttempts = 8;
-
-        /// <summary>Story 025: seconds to wait for a NetworkManager shutdown in progress to finish before a solo start or leave goes on.</summary>
-        [Min(0.5f)] public float SoloShutdownWaitSeconds = 5f;
-
-        // ---- Story 027: mode choice, Free Play screen, map unlocks. All positions are in reference pixels (see UiReferenceHeight). ----
+        // ---- Story 027: Free Play screen, map unlocks. All positions are in reference pixels (see UiReferenceHeight). ----
         // The pages use the menu panel (MenuPanelPosition, MenuPanelPadding, MenuButtonHeight, MenuRowSpacing) like the other menu pages.
-
-        /// <summary>Story 027: mode page, button for the Campaign (story 028 builds it; greyed until then).</summary>
-        public string ModeCampaignText = "Campaign";
-
-        /// <summary>Story 027: mode page, line under the greyed Campaign button.</summary>
-        public string ModeCampaignSoonText = "Campaign is coming soon.";
-
-        /// <summary>Story 027: mode page, button that opens the Free Play screen.</summary>
-        public string ModeFreePlayText = "Free Play";
 
         /// <summary>Story 027: width of the Free Play page's panel (wider than <see cref="MenuPanelWidth"/> so the map and difficulty buttons sit side by side).</summary>
         [Min(1f)] public float FreePlayPanelWidth = 880f;
@@ -1526,9 +1340,6 @@ namespace LastWave.Config
 
         /// <summary>Story 027: gap between two buttons in a row of choices, in reference pixels.</summary>
         [Min(0f)] public float FreePlayChoiceGap = 14f;
-
-        /// <summary>Story 027: button that starts an offline solo game with the chosen map and difficulty.</summary>
-        public string FreePlaySoloText = "Play solo (offline)";
 
         /// <summary>Story 027: button that creates an online room with the chosen map and difficulty.</summary>
         public string FreePlayCreateRoomText = "Create room";

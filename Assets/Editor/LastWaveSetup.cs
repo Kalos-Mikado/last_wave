@@ -119,7 +119,7 @@ namespace LastWave.EditorTools
             var selectionObject = new GameObject("CharacterSelection");
             selectionObject.AddComponent<NetworkObject>();
             selectionObject.AddComponent<CharacterSelection>();
-            selectionObject.AddComponent<MatchSetup>(); // story 026: the chosen map/stage/difficulty rides on the same session object
+            selectionObject.AddComponent<MatchSetup>(); // story 026: the chosen map/difficulty rides on the same session object
             var selectionPrefab = SaveNetworkPrefab(selectionObject, CharacterSelectionPrefabPath);
             RegisterNetworkPrefab(selectionPrefab);
             var networkManagerPrefab = BuildNetworkManagerPrefab(playerPrefab, prefabList, selectionPrefab.GetComponent<CharacterSelection>());

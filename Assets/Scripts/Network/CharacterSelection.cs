@@ -198,7 +198,7 @@ namespace LastWave.Network
 
         /// <summary>
         /// True when the host may start: every connected player, the host included, has confirmed a character; alone
-        /// (story 025 solo) the host's confirm is enough. When every character is locked (more players than characters),
+        /// the host's confirm is enough. When every character is locked (more players than characters),
         /// a player who could not pick is not waited for; they get a fallback at start. Call on the server (the host).
         /// </summary>
         public bool ReadyToStart()

@@ -97,7 +97,7 @@ namespace LastWave.UI
             float gap = config.EndSpacing * s;
             float causeLine = config.EndCauseFontSize * 1.5f * s;
             float causeHeight = win ? 0f : causeLine + gap;
-            // Story 027: "Map N unlocked" under the banner when this win opened a map (host or solo machine only).
+            // Story 027: "Map N unlocked" under the banner when this win opened a map (host machine only).
             int unlocked = win ? Progress.PlayerProgress.NewlyUnlockedMap : -1;
             bool showUnlock = unlocked >= 0 && config.Maps != null && unlocked < config.Maps.Length;
             float unlockLine = config.EndUnlockFontSize * 1.5f * s;

@@ -3,7 +3,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using LastWave.Config;
 using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Multiplayer;
@@ -26,8 +25,7 @@ namespace LastWave.Network
     /// <summary>
     /// Owns the Multiplayer Services session (Relay + join code) for the local player.
     /// Lives on the NetworkManager prefab, so it survives scene loads with it.
-    /// For online rooms the SDK's default Netcode handler starts and stops the NetworkManager; only the offline solo
-    /// game (story 025, <see cref="StartSolo"/>) calls <c>NetworkManager.StartHost</c> and <c>Shutdown</c> itself.
+    /// The SDK's default Netcode handler starts and stops the NetworkManager.
     /// Not thread-safe: call from the Unity main thread only.
     /// </summary>
     /// <example>
@@ -51,10 +49,6 @@ namespace LastWave.Network
         private ISession _session;
         private bool _leaving;
         private int _lateOnline; // story 025: timed-out creates/joins whose late result is still being cleaned up
-        private bool _solo; // story 025: a local loopback host, no Unity Services, no Relay
-
-        /// <summary>True while an offline solo game (story 025) is the current room.</summary>
-        public bool IsSolo => _solo;
 
         /// <summary>Current step of the room flow.</summary>
         public RoomState State { get; private set; } = RoomState.Menu;
@@ -63,13 +57,13 @@ namespace LastWave.Network
         public string Message { get; private set; } = string.Empty;
 
         /// <summary>True when the local player created the current room.</summary>
-        public bool IsHost => _solo || (_session != null && _session.IsHost);
+        public bool IsHost => _session != null && _session.IsHost;
 
-        /// <summary>The code friends type to join; null when not in a room or in a solo game.</summary>
-        public string JoinCode => _solo ? null : _session?.Code;
+        /// <summary>The code friends type to join; null when not in a room.</summary>
+        public string JoinCode => _session?.Code;
 
         /// <summary>Players currently in the room, host included; 0 when not in a room.</summary>
-        public int PlayerCount => _solo ? _networkManager.ConnectedClientsList.Count : _session?.PlayerCount ?? 0;
+        public int PlayerCount => _session?.PlayerCount ?? 0;
 
         private void Awake()
         {
@@ -190,60 +184,6 @@ namespace LastWave.Network
             }
         }
 
-        /// <summary>
-        /// Story 025: starts an offline solo game. This machine becomes a host on a loopback port (127.0.0.1, direct
-        /// UnityTransport, no Relay) and never touches Unity Services, so it works with the network unplugged.
-        /// On success <see cref="State"/> is <see cref="RoomState.InRoom"/> (the lobby with character select), with
-        /// <see cref="IsHost"/> true and <see cref="JoinCode"/> null; on failure it is <see cref="RoomState.Menu"/> with a message.
-        /// The port is random in a configured range and the next one is tried when binding fails, so two copies on one PC can both run solo.
-        /// </summary>
-        /// <example><code>room.StartSolo(); // then, in the lobby: room.StartGame(); ... room.LeaveRoom();</code></example>
-        public async void StartSolo()
-        {
-            if (State != RoomState.Menu || _solo || _session != null || _leaving) return;
-            if (RefuseWhileLateOnline()) return;
-            var config = GameConfig.Instance;
-            SetState(RoomState.Busy, config.SoloStartingText);
-
-            var transport = _networkManager.NetworkConfig.NetworkTransport as UnityTransport;
-            if (transport == null || !await WaitForShutdown(config.SoloShutdownWaitSeconds) || _networkManager.IsListening)
-            {
-                SetState(RoomState.Menu, config.SoloStartFailedText);
-                return;
-            }
-
-            int min = Mathf.Clamp(config.SoloPortMin, 1024, 65535);
-            int max = Mathf.Clamp(config.SoloPortMax, min, 65535);
-            for (int attempt = 0; attempt < Mathf.Max(1, config.SoloPortAttempts); attempt++)
-            {
-                ushort port = (ushort)UnityEngine.Random.Range(min, max + 1);
-                // SetConnectionData also switches the transport's protocol back to direct UnityTransport (a previous
-                // online session leaves it on Relay) and makes the server listen on loopback only.
-                transport.SetConnectionData(true, "127.0.0.1", port, "127.0.0.1"); // true: -port/-ip command-line args do not pin every retry
-                if (_networkManager.StartHost())
-                {
-                    _solo = true;
-                    Debug.Log($"[Solo] offline host started on 127.0.0.1:{port}");
-                    SetState(RoomState.InRoom, string.Empty);
-                    return;
-                }
-                if (!await WaitForShutdown(config.SoloShutdownWaitSeconds)) break; // port taken: the failed start shuts down, then try the next one
-            }
-            SetState(RoomState.Menu, config.SoloStartFailedText);
-        }
-
-        // Waits (next frames) until a Shutdown in progress has finished; false when it did not within the time.
-        private async Task<bool> WaitForShutdown(float seconds)
-        {
-            float end = Time.realtimeSinceStartup + seconds;
-            while (_networkManager.ShutdownInProgress)
-            {
-                if (Time.realtimeSinceStartup > end) return false;
-                await Task.Yield();
-            }
-            return true;
-        }
-
         // Story 025: true when the task finished within the time. A task still running is left alone.
         private static async Task<bool> CompletesInTime(Task task, float seconds)
         {
@@ -253,7 +193,7 @@ namespace LastWave.Network
 
         // Story 025: a create/join that answered after its time limit (already cancelled). The SDK starts the network
         // inside the call, so a late success is a live Relay host or client: it is left again at once. Until that
-        // cleanup has finished, _lateOnline > 0 and no new room or solo game may start (RefuseWhileLateOnline).
+        // cleanup has finished, _lateOnline > 0 and no new room may start (RefuseWhileLateOnline).
         // Nothing here sets State or Message.
         private async void AbandonLate<T>(Task<T> late) where T : ISession
         {
@@ -311,18 +251,6 @@ namespace LastWave.Network
         public async void LeaveRoom()
         {
             if (_leaving) return; // already leaving (a double click on a button)
-            if (_solo)
-            {
-                // Story 025: no session to close; stop the local host, wait for the shutdown to finish, then the menu.
-                _leaving = true;
-                SetState(RoomState.Busy, "Leaving...");
-                _networkManager.Shutdown();
-                await WaitForShutdown(GameConfig.Instance.SoloShutdownWaitSeconds);
-                _solo = false;
-                _leaving = false;
-                ReturnToMenu(string.Empty);
-                return;
-            }
             if (_session == null) return; // not in a room
             var session = _session;
             _leaving = true;
@@ -392,14 +320,7 @@ namespace LastWave.Network
         private async void HandleClientStopped(bool wasHost)
         {
             if (_leaving) return;
-            if (_solo)
-            {
-                // Story 025: the local host stopped without LeaveRoom (not expected); fall back to the menu.
-                _solo = false;
-                ReturnToMenu(string.Empty);
-                return;
-            }
-            if (_session == null) return; // also a failed solo start attempt: _solo is set only after StartHost succeeded
+            if (_session == null) return;
             var session = _session;
             _session = null;
             ReturnToMenu(wasHost

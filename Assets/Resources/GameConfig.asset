@@ -231,108 +231,6 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
-    Stages:
-    - DisplayName: Stage 1
-      WaveCount: 5
-      StartCount: 4
-      CountStep: 2
-      StartSpeed: 1.5
-      SpeedStep: 0.1
-      Health: 20
-      HealthStep: 0
-      SpawnInterval: 1
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 2
-      WaveCount: 5
-      StartCount: 6
-      CountStep: 2
-      StartSpeed: 1.6
-      SpeedStep: 0.1
-      Health: 20
-      HealthStep: 0
-      SpawnInterval: 0.9
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 3
-      WaveCount: 5
-      StartCount: 8
-      CountStep: 2
-      StartSpeed: 1.7
-      SpeedStep: 0.1
-      Health: 30
-      HealthStep: 0
-      SpawnInterval: 0.8
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 1
-        Size: 2
-        Health: 300
-        Speed: 0.8
-        PlayerDamage: 20
-        BaseDamage: 25
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 4
-      WaveCount: 5
-      StartCount: 10
-      CountStep: 3
-      StartSpeed: 1.9
-      SpeedStep: 0.1
-      Health: 30
-      HealthStep: 0
-      SpawnInterval: 0.7
-      SpawnIntervalStep: -0.04
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 5
-      WaveCount: 5
-      StartCount: 12
-      CountStep: 3
-      StartSpeed: 2.1
-      SpeedStep: 0.1
-      Health: 40
-      HealthStep: 0
-      SpawnInterval: 0.6
-      SpawnIntervalStep: -0.03
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 2
-        Size: 3
-        Health: 1000
-        Speed: 0.7
-        PlayerDamage: 35
-        BaseDamage: 50
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
   - DisplayName: Frozen Pass
     ArtFolder: Map2
     BackgroundName: map2
@@ -368,108 +266,6 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
-    Stages:
-    - DisplayName: Stage 1
-      WaveCount: 5
-      StartCount: 5
-      CountStep: 2
-      StartSpeed: 1.7
-      SpeedStep: 0.1
-      Health: 30
-      HealthStep: 0
-      SpawnInterval: 1
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 2
-      WaveCount: 5
-      StartCount: 8
-      CountStep: 2
-      StartSpeed: 1.8000001
-      SpeedStep: 0.1
-      Health: 30
-      HealthStep: 0
-      SpawnInterval: 0.9
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 3
-      WaveCount: 5
-      StartCount: 10
-      CountStep: 2
-      StartSpeed: 1.9000001
-      SpeedStep: 0.1
-      Health: 40
-      HealthStep: 0
-      SpawnInterval: 0.8
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 1
-        Size: 2
-        Health: 450
-        Speed: 0.90000004
-        PlayerDamage: 25
-        BaseDamage: 31
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 4
-      WaveCount: 5
-      StartCount: 12
-      CountStep: 4
-      StartSpeed: 2.1
-      SpeedStep: 0.1
-      Health: 40
-      HealthStep: 0
-      SpawnInterval: 0.7
-      SpawnIntervalStep: -0.04
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 5
-      WaveCount: 5
-      StartCount: 15
-      CountStep: 4
-      StartSpeed: 2.3
-      SpeedStep: 0.1
-      Health: 50
-      HealthStep: 0
-      SpawnInterval: 0.6
-      SpawnIntervalStep: -0.03
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 2
-        Size: 3
-        Health: 1500
-        Speed: 0.8
-        PlayerDamage: 44
-        BaseDamage: 62
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
   - DisplayName: Ember Wastes
     ArtFolder: Map3
     BackgroundName: map3
@@ -505,108 +301,6 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
-    Stages:
-    - DisplayName: Stage 1
-      WaveCount: 5
-      StartCount: 6
-      CountStep: 3
-      StartSpeed: 1.9
-      SpeedStep: 0.1
-      Health: 40
-      HealthStep: 0
-      SpawnInterval: 1
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 2
-      WaveCount: 5
-      StartCount: 9
-      CountStep: 3
-      StartSpeed: 2
-      SpeedStep: 0.1
-      Health: 40
-      HealthStep: 0
-      SpawnInterval: 0.9
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 3
-      WaveCount: 5
-      StartCount: 12
-      CountStep: 3
-      StartSpeed: 2.1000001
-      SpeedStep: 0.1
-      Health: 50
-      HealthStep: 0
-      SpawnInterval: 0.8
-      SpawnIntervalStep: -0.05
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 1
-        Size: 2
-        Health: 600
-        Speed: 1
-        PlayerDamage: 30
-        BaseDamage: 38
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 4
-      WaveCount: 5
-      StartCount: 15
-      CountStep: 4
-      StartSpeed: 2.3
-      SpeedStep: 0.1
-      Health: 50
-      HealthStep: 0
-      SpawnInterval: 0.7
-      SpawnIntervalStep: -0.04
-      Edges: 8
-      WaveOverrides: []
-      Bosses: []
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
-    - DisplayName: Stage 5
-      WaveCount: 5
-      StartCount: 18
-      CountStep: 4
-      StartSpeed: 2.5
-      SpeedStep: 0.1
-      Health: 60
-      HealthStep: 0
-      SpawnInterval: 0.6
-      SpawnIntervalStep: -0.03
-      Edges: 8
-      WaveOverrides: []
-      Bosses:
-      - Wave: 5
-        Kind: 2
-        Size: 3
-        Health: 2000
-        Speed: 0.9
-        PlayerDamage: 52
-        BaseDamage: 75
-        Edge: 8
-      StoryBefore: 
-      StoryAfter: 
-      BattlefieldProps: []
-      SpecialEnemies: []
   Difficulties:
   - DisplayName: Easy
     HealthMultiplier: 0.75
@@ -789,21 +483,10 @@ MonoBehaviour:
   MainMenuSettingText: Setting
   MainMenuQuitText: Quit
   MenuBackText: Back
-  SoloStartingText: Starting solo game...
-  SoloStartFailedText: Could not start the offline game. Please try again.
-  LobbySoloText: Offline solo game
-  RoomStripOfflineText: Offline
-  OnlineUnreachableText: Could not reach the online service. Check your internet,
-    or play Solo (offline).
+  OnlineUnreachableText: Could not reach the online service. Check your internet
+    and try again.
   OnlineCleanupText: Cleaning up the last online attempt... Try again in a moment.
   OnlineTimeoutSeconds: 15
-  SoloPortMin: 30000
-  SoloPortMax: 45000
-  SoloPortAttempts: 8
-  SoloShutdownWaitSeconds: 5
-  ModeCampaignText: Campaign
-  ModeCampaignSoonText: Campaign is coming soon.
-  ModeFreePlayText: Free Play
   FreePlayPanelWidth: 880
   FreePlayMapTitleText: Choose a map
   FreePlayDifficultyTitleText: Choose a difficulty
@@ -815,7 +498,6 @@ MonoBehaviour:
   FreePlaySelectedColor: {r: 1, g: 0.82, b: 0.25, a: 1}
   FreePlaySelectedThickness: 5
   FreePlayChoiceGap: 14
-  FreePlaySoloText: Play solo (offline)
   FreePlayCreateRoomText: Create room
   FreePlayJoinRoomText: Join room
   JoinCodeLabelText: 'Room code:'
