@@ -611,6 +611,35 @@ namespace LastWave.Config
         /// </summary>
         [Min(0f)] public float LevelCarryGrowth = 0.03f;
 
+        // ---- Story 036: difficulty follows the number of players (design/game-brief.md Feature 36) ----
+
+        /// <summary>
+        /// Story 036: multiplier on every level's enemy count (and on each special kind's count) by players in the room: entry 0 is
+        /// 1 player, entry 1 is 2 players, and so on; more players than entries use the last entry. Used on top of the difficulty and
+        /// the map strength. Empty = 1 for everyone.
+        /// </summary>
+        public float[] PlayerCountCountMultipliers = { 1f, 1.6f, 2.2f, 2.8f };
+
+        /// <summary>
+        /// Story 036: multiplier on enemy health (specials, mini bosses and bosses too) by players in the room, indexed like
+        /// <see cref="PlayerCountCountMultipliers"/>. A boss is one enemy, so only this one applies to it. Empty = 1 for everyone.
+        /// </summary>
+        public float[] PlayerCountHealthMultipliers = { 1f, 1.3f, 1.6f, 1.9f };
+
+        /// <summary>Story 036: the enemy count multiplier for <paramref name="players"/> players (at least 1 player).</summary>
+        /// <param name="players">Players in the room.</param>
+        public float PlayerCountCountMultiplier(int players) => PlayerCountMultiplierFrom(PlayerCountCountMultipliers, players);
+
+        /// <summary>Story 036: the enemy health multiplier for <paramref name="players"/> players (at least 1 player).</summary>
+        /// <param name="players">Players in the room.</param>
+        public float PlayerCountHealthMultiplier(int players) => PlayerCountMultiplierFrom(PlayerCountHealthMultipliers, players);
+
+        private static float PlayerCountMultiplierFrom(float[] table, int players)
+        {
+            if (table == null || table.Length == 0) return 1f;
+            return Mathf.Max(0f, table[Mathf.Clamp(players - 1, 0, table.Length - 1)]);
+        }
+
         /// <summary>Story 050: seconds of the map-change pause after the last boss of a map and its normal rest: the next map's name is shown, then the map switches.</summary>
         [Min(0f)] public float MapChangeSeconds = 5f;
 

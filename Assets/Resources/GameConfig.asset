@@ -41,6 +41,16 @@ MonoBehaviour:
   LevelsPerMap: 10
   MapStrengthStep: 0.5
   LevelCarryGrowth: 0.03
+  PlayerCountCountMultipliers:
+  - 1
+  - 1.6
+  - 2.2
+  - 2.8
+  PlayerCountHealthMultipliers:
+  - 1
+  - 1.3
+  - 1.6
+  - 1.9
   MapChangeSeconds: 5
   MapChangeHoldSeconds: 2
   WallHealOnMapChange: 0.5

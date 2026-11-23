@@ -191,6 +191,24 @@ namespace LastWave.Enemies
             return result;
         }
 
+        /// <summary>
+        /// Story 036: a copy of <paramref name="source"/> for a room of more than one player: count and each special kind's count are
+        /// multiplied by <paramref name="countMultiplier"/> and health by <paramref name="healthMultiplier"/> (rounded, never below 1 for
+        /// an entry above 0). Speed, edges and spawn interval stay. The config is never modified.
+        /// </summary>
+        public static WaveDefinition ScaleForPlayers(WaveDefinition source, float countMultiplier, float healthMultiplier)
+        {
+            return new WaveDefinition
+            {
+                Count = Mathf.Max(1, Mathf.RoundToInt(source.Count * countMultiplier)),
+                Speed = source.Speed,
+                Health = Mathf.Max(1, Mathf.RoundToInt(source.Health * healthMultiplier)),
+                Edges = source.Edges,
+                SpawnInterval = source.SpawnInterval,
+                Specials = ScaleSpecials(source.Specials, countMultiplier),
+            };
+        }
+
         // Story 031: the special entries with their counts multiplied like the normal count (rounded, an entry with a count
         // above 0 stays at least 1). A new array; the config is never modified.
         private static SpecialSpawn[] ScaleSpecials(SpecialSpawn[] source, float countMultiplier)
@@ -305,6 +323,7 @@ namespace LastWave.Enemies
         private int _announceMap = -1;       // every machine: the map whose name is on screen (map-change message); -1 = none
         private WaveDefinition[][] _mapWaves;   // server: per map, the current run's waves (difficulty and strength applied)
         private BossDefinition[][] _mapBosses;  // server: per map, the current run's bosses
+        private float _playerHealthMultiplier = 1f; // server: story 036, health multiplier of the level being run (players counted at its start)
         private WaveDefinition[] _levelWaves;   // server: per level (row 0 = level 1), the map's row with the climb across maps applied
         private string _labelText, _labelFormat;   // the wave plate text, rebuilt only when it changes
         private int _labelWave = -1, _labelTotal = -1;
@@ -421,6 +440,12 @@ namespace LastWave.Enemies
                 var rows = _mapWaves[map];
                 int row = Mathf.Min((level - 1) % _config.LevelsPerMap, rows.Length - 1); // 0-based row of the map's table
                 var definition = WavePlanner.GetWave(_levelWaves, level); // the map's row, raised so it never drops below the level before
+
+                // Story 036: players counted at the start of the level (someone who left counts from the next level on).
+                int players = _network != null && _network.IsListening ? Mathf.Max(1, _network.ConnectedClientsIds.Count) : 1;
+                _playerHealthMultiplier = _config.PlayerCountHealthMultiplier(players);
+                definition = WavePlanner.ScaleForPlayers(definition, _config.PlayerCountCountMultiplier(players), _playerHealthMultiplier);
+                Debug.Log($"WaveManager: level {level}, {players} player(s): {definition.Count} enemies at {definition.Health} health.");
                 if (DebugSwarmCount > 0)
                 {
                     definition = new WaveDefinition { Count = DebugSwarmCount, Speed = definition.Speed, Health = definition.Health,
@@ -558,14 +583,14 @@ namespace LastWave.Enemies
             var difficulty = MatchSetup.CurrentDifficulty(_config);
             float strength = _config.MapStrength(map); // the level's map, also without a session
             SpawnAt(edge, along, row.Speed * difficulty.SpeedMultiplier,
-                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier * strength)), kind, 1f, row.PlayerDamage, row.BaseDamage);
+                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier * strength * _playerHealthMultiplier)), kind, 1f, row.PlayerDamage, row.BaseDamage);
         }
 
         // Same enemy prefab as every wave enemy; only the numbers differ.
         private Enemy SpawnBoss(BossDefinition boss)
         {
             var edge = WavePlanner.EdgeForSpawn(boss.Edge, 0);
-            return SpawnAt(edge, 0f, boss.Speed, boss.Health, boss.Kind, boss.Size, boss.PlayerDamage, boss.BaseDamage);
+            return SpawnAt(edge, 0f, boss.Speed, Mathf.Max(1, Mathf.RoundToInt(boss.Health * _playerHealthMultiplier)), boss.Kind, boss.Size, boss.PlayerDamage, boss.BaseDamage); // story 036: health only
         }
 
         private Enemy SpawnAt(SpawnEdges edge, float along, float speed, int health, EnemyKind kind = EnemyKind.Normal,
