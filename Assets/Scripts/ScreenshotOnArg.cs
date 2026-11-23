@@ -55,6 +55,8 @@ public class ScreenshotOnArg : MonoBehaviour
         // Story 038: --character <1-4> makes the host pick and confirm that character (1 Olive Medic, 2 Desert Mechanic, 3 Slate Gunner,
         // 4 Graphite Guardian) as soon as its session starts. Give it to the host. Absent in a normal run.
         if (int.TryParse(Arg("--character"), out int character) && character >= 1) LastWave.Network.CharacterSelection.DebugHostCharacter = character - 1;
+        // Story 039: --fake-downed draws one synthetic downed ally at the far end of the map (this machine only).
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--fake-downed") >= 0) LastWave.UI.DownedAllyArrows.DebugFakeDowned = true;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

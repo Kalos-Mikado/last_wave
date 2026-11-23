@@ -2596,6 +2596,56 @@ namespace LastWave.Config
         /// <summary>Story 049: how far above the defence's slot point the Sell button's lower edge sits, world units (above the health bar).</summary>
         public float SellButtonOffsetY = 1.6f;
 
+        // ---- Story 039: arrows and icons for downed allies ----
+
+        /// <summary>Side of the arrow at the screen edge that points to an off-screen downed ally, in reference pixels.</summary>
+        [Min(1f)] public float DownedArrowSize = 40f;
+
+        /// <summary>Distance the screen-edge arrows keep from the screen edges, in reference pixels (left, top, right, bottom). The top clears the minimap and wave plate, the bottom the upgrade cards.</summary>
+        public Vector4 DownedArrowEdgeMargin = new Vector4(24f, 110f, 24f, 150f);
+
+        /// <summary>Show the distance to the ally beside the arrow.</summary>
+        public bool DownedArrowShowDistance = true;
+
+        /// <summary>World units that count as one displayed metre.</summary>
+        [Min(0.01f)] public float DownedArrowUnitsPerMetre = 1f;
+
+        /// <summary>Format of the distance text; {0} is the whole number of metres.</summary>
+        public string DownedArrowDistanceFormat = "{0} m";
+
+        /// <summary>Font size of the distance text, in reference pixels.</summary>
+        [Min(1)] public int DownedArrowDistanceFontSize = 20;
+
+        /// <summary>Width of the distance text box, in reference pixels.</summary>
+        [Min(1f)] public float DownedArrowTextWidth = 100f;
+
+        /// <summary>Colour of the distance text.</summary>
+        public Color DownedArrowTextColor = Color.white;
+
+        /// <summary>Size of the time-left bar under the arrow or icon, in reference pixels.</summary>
+        public Vector2 DownedArrowBarSize = new Vector2(56f, 8f);
+
+        /// <summary>Gap between the arrow, the text and the bar, in reference pixels.</summary>
+        [Min(0f)] public float DownedArrowGap = 2f;
+
+        /// <summary>Colour behind the time-left bar.</summary>
+        public Color DownedArrowBarBackColor = new Color(0f, 0f, 0f, 0.7f);
+
+        /// <summary>Colour of the time-left bar while there is plenty of time.</summary>
+        public Color DownedArrowBarFillColor = new Color(1f, 0.85f, 0.2f, 1f);
+
+        /// <summary>Colour of the time-left bar when the time left is below <see cref="DownedArrowBarLowFraction"/>.</summary>
+        public Color DownedArrowBarLowColor = new Color(0.95f, 0.15f, 0.15f, 1f);
+
+        /// <summary>Fraction of the countdown left under which the bar uses the low colour.</summary>
+        [Range(0f, 1f)] public float DownedArrowBarLowFraction = 0.3f;
+
+        /// <summary>Side of the marker above the head of a downed ally who is on screen, in reference pixels.</summary>
+        [Min(1f)] public float DownedIconSize = 32f;
+
+        /// <summary>How far above the ally's position the marker's bottom sits, in world units.</summary>
+        public float DownedIconOffsetY = 1.2f;
+
         private static GameConfig _instance;
 
         /// <summary>

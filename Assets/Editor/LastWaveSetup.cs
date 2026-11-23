@@ -1043,6 +1043,7 @@ namespace LastWave.EditorTools
                 // Story 047: this machine's camera follows its own player across the wide map (Game scene only).
                 cameraObject.AddComponent<CameraFollow>();
                 new GameObject("Minimap").AddComponent<Minimap>();
+                new GameObject("DownedAllyArrows").AddComponent<DownedAllyArrows>(); // story 039
 
                 // Story 048: the city wall (object still named Base, component BaseHealth). CityWall builds the segment stack and
                 // the BoxCollider2D from the fitted map at runtime and moves this object to the wall's front face.

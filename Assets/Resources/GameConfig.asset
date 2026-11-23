@@ -1037,3 +1037,19 @@ MonoBehaviour:
   SellButtonSize: {x: 150, y: 44}
   SellButtonFontSize: 20
   SellButtonOffsetY: 1.6
+  DownedArrowSize: 40
+  DownedArrowEdgeMargin: {x: 24, y: 110, z: 24, w: 150}
+  DownedArrowShowDistance: 1
+  DownedArrowUnitsPerMetre: 1
+  DownedArrowDistanceFormat: '{0} m'
+  DownedArrowDistanceFontSize: 20
+  DownedArrowTextWidth: 100
+  DownedArrowTextColor: {r: 1, g: 1, b: 1, a: 1}
+  DownedArrowBarSize: {x: 56, y: 8}
+  DownedArrowGap: 2
+  DownedArrowBarBackColor: {r: 0, g: 0, b: 0, a: 0.7}
+  DownedArrowBarFillColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  DownedArrowBarLowColor: {r: 0.95, g: 0.15, b: 0.15, a: 1}
+  DownedArrowBarLowFraction: 0.3
+  DownedIconSize: 32
+  DownedIconOffsetY: 1.2
