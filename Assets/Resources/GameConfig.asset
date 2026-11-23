@@ -187,6 +187,17 @@ MonoBehaviour:
   BaseWorldWidth: 3.2
   BaseGroundOffsetY: -0.75
   BaseColliderSize: {x: 2.9, y: 2.3}
+  WallSegmentHeight: 4
+  WallSegmentOverlap: 0.12
+  WallFrontX: 2.4
+  WallColliderDepth: 2.4
+  WallSortingOrder: -3
+  WallFullHeight: 1
+  WallUseGate: 0
+  WallDamagedThreshold: 0.66
+  WallDestroyedThreshold: 0.33
+  WallAlphaThreshold: 0.5
+  WallBarPosition: {x: 16, y: 76}
   MapSortingOrder: -100
   BaseHitboxTolerance: 0.06
   PlayerHitboxTolerance: 0.06
@@ -499,7 +510,7 @@ MonoBehaviour:
   BossBarFillColor: {r: 0.9, g: 0.2, b: 0.2, a: 1}
   BossBarBackColor: {r: 0, g: 0, b: 0, a: 0.7}
   BossBarFontSize: 20
-  LoseBaseText: The base was destroyed
+  LoseBaseText: The city wall was destroyed
   LoseEveryoneText: Everyone is down
   RestartButtonText: Restart
   BackToMenuButtonText: Back to menu

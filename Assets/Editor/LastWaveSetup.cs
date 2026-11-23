@@ -47,12 +47,12 @@ namespace LastWave.EditorTools
         private const string EnemyBossSheetPath = "Assets/Art/Enemies/Map1/boss.png";         // story 014
         private const string AcidPrefabPath = "Assets/Prefabs/Acid.prefab";                   // story 031
         private const string AcidTexturePath = "Assets/Art/Enemies/Map1/acid.png";            // story 031: one glob, head right
-        private static readonly string[] BaseTexturePaths =   // story 015: intact, damaged, destroyed
+        private static readonly string[] WallTexturePaths =   // story 048: segment, gate, damaged, destroyed
         {
-            "Assets/Art/Base/Map1/base-intact.png",
-            "Assets/Art/Base/Map1/base-damaged.png",
-            "Assets/Art/Base/Map1/base-destroyed.png",
+            "Assets/Art/Base/wall-segment.png", "Assets/Art/Base/wall-gate.png",
+            "Assets/Art/Base/wall-damaged.png", "Assets/Art/Base/wall-destroyed.png",
         };
+        private static readonly string[] WallTextureFields = { "_segmentTexture", "_gateTexture", "_damagedTexture", "_destroyedTexture" };
         private const string Map1TexturePath = "Assets/Art/Maps/map1.png"; // story 015
         private const string PlayerBodySheetPath = "Assets/Art/Player/player-body.png"; // story 019: idle, walk, hurt (no arms), repair
         private const string PlayerSheetBPath = "Assets/Art/Player/player-b.png"; // story 013: (unused), down, death, get up
@@ -107,7 +107,7 @@ namespace LastWave.EditorTools
             {
                 EnsureReadable(path);
             }
-            foreach (var path in BaseTexturePaths) EnsureReadable(path);
+            foreach (var path in WallTexturePaths) EnsureReadable(path); // story 048: the front face is traced from the alpha
             AssignUiArt(config);
             AssignCharacterArt(config);
             AssignMapArt(config);
@@ -1009,31 +1009,18 @@ namespace LastWave.EditorTools
                 cameraObject.AddComponent<CameraFollow>();
                 new GameObject("Minimap").AddComponent<Minimap>();
 
+                // Story 048: the city wall (object still named Base, component BaseHealth). CityWall builds the segment stack and
+                // the BoxCollider2D from the fitted map at runtime and moves this object to the wall's front face.
                 var baseMarker = new GameObject("Base");
-                var baseConfig = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigPath);
-                baseMarker.transform.position = baseConfig.BasePosition; // far left, vertically centred (story 009)
-                // Solid, static hitbox shaped like the base image: players cannot walk onto it (story 015). BaseHealth traces
-                // one polygon per state at runtime and swaps it with the picture; empty here.
-                baseMarker.AddComponent<PolygonCollider2D>().pathCount = 0;
-
-                // Story 015: the image lives on a child so the Base object keeps scale 1 and position BasePosition;
-                // BaseHealth sets the child's height (ground line) and sprite from config.
-                var baseVisual = new GameObject("Visual");
-                baseVisual.transform.SetParent(baseMarker.transform, false);
-                var baseRenderer = baseVisual.AddComponent<SpriteRenderer>();
-                baseRenderer.sharedMaterial = material;
-                baseRenderer.sortingOrder = -1; // under players and enemies, above the map (-100)
-
-                var baseHealth = baseMarker.AddComponent<BaseHealth>();
-                var baseSerialized = new SerializedObject(baseHealth);
-                baseSerialized.FindProperty("_renderer").objectReferenceValue = baseRenderer;
-                var baseTextures = baseSerialized.FindProperty("_textures");
-                baseTextures.arraySize = BaseTexturePaths.Length;
-                for (int i = 0; i < BaseTexturePaths.Length; i++)
+                baseMarker.AddComponent<BoxCollider2D>();
+                baseMarker.AddComponent<BaseHealth>();
+                var cityWall = baseMarker.AddComponent<CityWall>();
+                var wallSerialized = new SerializedObject(cityWall);
+                wallSerialized.FindProperty("_material").objectReferenceValue = material;
+                for (int i = 0; i < WallTexturePaths.Length; i++)
                 {
-                    baseTextures.GetArrayElementAtIndex(i).objectReferenceValue = LoadTexture(BaseTexturePaths[i]);
+                    wallSerialized.FindProperty(WallTextureFields[i]).objectReferenceValue = LoadTexture(WallTexturePaths[i]);
                 }
-                baseSerialized.ApplyModifiedPropertiesWithoutUndo();
 
                 // Story 015: the map picture behind everything (Game scene only; the Menu scene has no map).
                 var mapObject = new GameObject("Map");
@@ -1059,6 +1046,9 @@ namespace LastWave.EditorTools
                     wallsSerialized.FindProperty($"_{side.ToLowerInvariant()}").objectReferenceValue = wall.AddComponent<BoxCollider2D>();
                 }
                 wallsSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+                wallSerialized.FindProperty("_map").objectReferenceValue = mapBackground;
+                wallSerialized.ApplyModifiedPropertiesWithoutUndo();
 
                 var waves = new GameObject("WaveManager").AddComponent<WaveManager>();
                 var wavesSerialized = new SerializedObject(waves);

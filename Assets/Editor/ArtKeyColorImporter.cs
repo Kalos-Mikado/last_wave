@@ -22,7 +22,7 @@ namespace LastWave.EditorTools
     public sealed class ArtKeyColorImporter : AssetPostprocessor
     {
         private const string ArtFolder = "Assets/Art/";
-        private const uint Version = 4;
+        private const uint Version = 5;
 
         // Enemy sprite sheets (Assets/Art/Enemies/) are grids of equal cells; generated frames often reach across a cell
         // border, so a claw tip of the next frame shows at the edge of this one. Must match GameConfig.EnemySheetCellPixels
@@ -206,7 +206,31 @@ namespace LastWave.EditorTools
             }
             if (magenta >= 3) return Key.Magenta;
             if (cyan >= 3) return Key.Cyan;
+            // Art that touches one side of the image (a wall segment that tiles vertically fills its left edge, top to
+            // bottom) has only two key-coloured corners. One whole edge in the key colour still marks it as keyed;
+            // opaque map pictures never have a full edge of pure key colour.
+            if (magenta == 2 || cyan == 2)
+            {
+                Key candidate = magenta == 2 ? Key.Magenta : Key.Cyan;
+                if (EdgeIsKey(px, w, h, candidate, true, 0) || EdgeIsKey(px, w, h, candidate, true, w - 1)
+                    || EdgeIsKey(px, w, h, candidate, false, 0) || EdgeIsKey(px, w, h, candidate, false, h - 1))
+                    return candidate;
+            }
             return Key.None;
+        }
+
+        // True when nearly every pixel along one image edge (a column when vertical, else a row) is the key colour.
+        private static bool EdgeIsKey(Color32[] px, int w, int h, Key key, bool vertical, int index)
+        {
+            const float share = 0.97f; // a few stray pixels may differ
+            int length = vertical ? h : w, hits = 0;
+            for (int k = 0; k < length; k++)
+            {
+                Color32 c = vertical ? px[k * w + index] : px[index * w + k];
+                Measure(c, key, out int strength, out int brightness);
+                if (c.a >= 128 && strength >= StrongStrength - 40 && brightness >= StrongBrightness - 30) hits++;
+            }
+            return hits >= share * length;
         }
 
         private static void Measure(Color32 c, Key key, out int strength, out int brightness)

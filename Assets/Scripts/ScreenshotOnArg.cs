@@ -48,6 +48,10 @@ public class ScreenshotOnArg : MonoBehaviour
             LastWave.Map.CameraFollow.DebugCameraFraction = Mathf.Clamp01(cameraX);
         if (float.TryParse(Arg("--player-x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float playerX))
             LastWave.Player.PlayerMovement.DebugSpawnFraction = Mathf.Clamp01(playerX);
+        // Story 048: --wall-health <0..1> makes the host's city wall start at that fraction of its health (0.5 = damaged look,
+        // 0.2 = destroyed look; the lowest is 0.01 so the game does not end). Give it to the host. Absent in a normal run.
+        if (float.TryParse(Arg("--wall-health"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float wallHealth))
+            LastWave.Base.BaseHealth.DebugStartFraction = Mathf.Clamp01(wallHealth);
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

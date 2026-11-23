@@ -291,7 +291,7 @@ namespace LastWave.Enemies
             if (velocity.sqrMagnitude > 0.0001f) return velocity.normalized;
             if (_target != null)
             {
-                Vector2 toBase = (Vector2)_target.position - _body.position;
+                Vector2 toBase = ToBase();
                 if (toBase.sqrMagnitude > 0.0001f) return toBase.normalized;
             }
             return Vector2.left;
@@ -329,7 +329,7 @@ namespace LastWave.Enemies
             UpdateChaseTarget();
 
             // Hit timers stay here (story 004/005); the movement is in FixedUpdate (story 034).
-            Vector2 toBase = (Vector2)_target.position - _body.position;
+            Vector2 toBase = ToBase();
             bool atBase = IsAtBase(toBase);
             // Story 031: a Bomber blows up on reaching the base or touching any standing player (instead of hitting them).
             if (Kind == EnemyKind.Bomber && _special != null && (atBase || IsBlockedByPlayer(out _, out _)))
@@ -485,7 +485,7 @@ namespace LastWave.Enemies
         {
             if (!IsServer || !IsSpawned || _target == null || _body == null) return;
 
-            Vector2 toBase = (Vector2)_target.position - _body.position;
+            Vector2 toBase = ToBase();
             Vector2 velocity;
             if (_chased != null && _chasedCollider != null && _collider != null)
             {
@@ -530,7 +530,7 @@ namespace LastWave.Enemies
         private void LateUpdate()
         {
             if (!IsServer || !IsSpawned || _target == null || _body == null) return;
-            _queueGap = BaseGap((Vector2)_target.position - _body.position);
+            _queueGap = BaseGap(ToBase());
             _queueVelocity = _body.linearVelocity;
         }
 
@@ -557,6 +557,15 @@ namespace LastWave.Enemies
             if (into < 0f) velocity -= into * outward;               // drop the part heading into the base
             if (gap.distance < 0f) velocity += outward * _speed;     // overlapping already: step back out
             return velocity;
+        }
+
+        // Story 048: the vector from this enemy to the wall's nearest point. With the full-height wall this is straight left to
+        // the front face at the enemy's own y, so enemies stay in their lane and queue along the wall. Without a usable
+        // collider it is the vector to the target's position (the old rule).
+        private Vector2 ToBase()
+        {
+            if (_baseCollider != null && _baseCollider.enabled) return _baseCollider.ClosestPoint(_body.position) - _body.position;
+            return (Vector2)_target.position - _body.position;
         }
 
         // Story 034: gap between this enemy's hitbox and the base's (centre distance when the base has no usable collider).

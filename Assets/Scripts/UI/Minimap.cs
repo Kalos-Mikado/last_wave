@@ -9,7 +9,7 @@ using UnityEngine;
 namespace LastWave.UI
 {
     /// <summary>
-    /// Story 047 (Brief MVP feature 47): a strip along the top-left of the screen showing the WHOLE map width: the base, every
+    /// Story 047 (Brief MVP feature 47): a strip along the top-left of the screen showing the WHOLE map width: the city wall (a blue band at the left end), every
     /// player as a dot in that slot's colour (<see cref="GameConfig.PlayerColors"/>), enemies as small red dots, mini-bosses and the
     /// boss as larger dots, and a frame for what the camera sees. IMGUI, fixed on screen (does not move with the camera); drawn
     /// only while a room is running and the game is not over. Every number and colour is in <see cref="GameConfig"/> (Minimap*
@@ -52,9 +52,10 @@ namespace LastWave.UI
             _viewHeight = camera.orthographicSize * 2f;
             _yMin = camera.transform.position.y - camera.orthographicSize;
 
-            // Base: a tall marker at its X.
-            var baseSize = _config.MinimapBaseSize * scale;
-            Dot(new Vector2(_config.BasePosition.x, 0f), baseSize, _config.MinimapBaseColor);
+            // Story 048: the city wall, a thick vertical band from the map's left edge to the wall's front face, full strip height
+            // (at least MinimapBaseSize.x wide so it stays visible on a wide map).
+            float wallX0 = MapX(_left), wallX1 = Mathf.Max(MapX(_config.WallFrontWorldX), wallX0 + _config.MinimapBaseSize.x * scale);
+            Fill(new Rect(wallX0, _inner.y, Mathf.Min(wallX1, _inner.xMax) - wallX0, _inner.height), _config.MinimapBaseColor);
 
             // Enemies first, then bosses over them, then players over everything.
             var enemies = Enemy.All;

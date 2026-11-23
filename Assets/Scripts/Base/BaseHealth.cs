@@ -20,7 +20,7 @@ namespace LastWave.Base
             return damage <= 0 ? current : Mathf.Max(0f, current - damage);
         }
 
-        /// <summary>Health after repairing for <paramref name="deltaSeconds"/>, clamped to <paramref name="max"/>. A dead base (0) stays dead.</summary>
+        /// <summary>Health after repairing for <paramref name="deltaSeconds"/>, clamped to <paramref name="max"/>. A dead wall (0) stays dead.</summary>
         public static float ApplyRepair(float current, float max, float perSecond, float deltaSeconds)
         {
             if (current <= 0f || perSecond <= 0f || deltaSeconds <= 0f) return current;
@@ -40,26 +40,26 @@ namespace LastWave.Base
         }
 
         /// <summary>
-        /// Which base image to show (story 015): 0 intact when health is above <paramref name="threshold"/> (a fraction
-        /// of max), 1 damaged from the threshold down to just above 0, 2 destroyed at 0 or less.
+        /// Story 048: which wall look to show: 0 normal when the health fraction is above <paramref name="damagedThreshold"/>,
+        /// 1 damaged from that fraction down to just above <paramref name="destroyedThreshold"/>, 2 destroyed at or below it
+        /// (and always at 0).
         /// </summary>
-        public static int LookIndexFor(int shown, int max, float threshold)
+        public static int LookIndexFor(int shown, int max, float damagedThreshold, float destroyedThreshold)
         {
             if (shown <= 0) return 2;
             float fraction = max > 0 ? (float)shown / max : 0f;
-            return fraction > threshold ? 0 : 1;
+            return fraction > damagedThreshold ? 0 : fraction > destroyedThreshold ? 1 : 2;
         }
     }
 
     /// <summary>
-    /// The base in the Game scene: its health, damage from enemies, repair, health bar and look.
+    /// Story 048: the CITY WALL in the Game scene (the component keeps its old name BaseHealth): its one shared health pool, damage from enemies, repair, health bar and look.
     /// Scene object, not a NetworkObject (same pattern as WaveManager): the server (host) holds the real
     /// health and is the only one that changes it; every machine learns the whole-point value through a
     /// Netcode named message (sent when the value changes, and on request when a client's scene finishes
     /// loading, so a late joiner is caught up). The host receives its own message through loopback.
     /// Brief MVP feature 4; values come from <see cref="GameConfig"/>.
-    /// Story 026: the three pictures and the outline/hitbox pixel numbers come from the chosen map
-    /// (<see cref="MatchSetup.CurrentMap"/>); on <see cref="MatchSetup.Changed"/> the sprites and traced hitboxes are rebuilt.
+    /// Story 048: the pictures, segment stack and box collider are <see cref="CityWall"/>'s; this class tells it which look to show.
     /// </summary>
     /// <example>
     /// <code>
@@ -72,17 +72,19 @@ namespace LastWave.Base
         private const string StateMessage = "LastWave.BaseState";
         private const string StateRequestMessage = "LastWave.BaseStateRequest";
 
-        [SerializeField] private SpriteRenderer _renderer;
+        /// <summary>Test aid (<c>--wall-health</c>): the host starts with this fraction of the wall's health (0 to 1). -1 = off.</summary>
+        public static float DebugStartFraction = -1f;
 
-        /// <summary>Fallback base images in state order (intact, damaged, destroyed), used only when the chosen map has none set (set by LastWaveSetup).</summary>
-        [SerializeField] private Texture2D[] _textures = new Texture2D[3];
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            DebugStartFraction = -1f; // domain reload is off in the editor
+        }
 
-        private Sprite[] _sprites;
-        private SpriteHitbox[] _hitboxes; // story 015: one traced polygon per state, same index as _sprites
-        private PolygonCollider2D _collider;     // static (no Rigidbody2D): players stop at the art, enemies stop at its edge
+        private CityWall _city;
+        private Collider2D _collider;
         private int _shownLook = -1;
         private GameConfig _config;
-        private MapDefinition _map;  // story 026: the map whose pictures and numbers are applied
         private NetworkManager _network;
         private float _health;      // server only: exact value
         private int _shown;         // every machine: whole points, same everywhere
@@ -100,11 +102,19 @@ namespace LastWave.Base
         /// <summary>True while the base is alive and below full health, so repairing does something.</summary>
         public bool NeedsRepair => !_destroyed && _shown < MaxHealth;
 
-        /// <summary>World position of the base centre.</summary>
+        /// <summary>World position of the wall's centre on its front face (set by <see cref="CityWall"/> from the playfield).</summary>
         public Vector2 Position => transform.position;
 
-        /// <summary>The base's solid hitbox (a polygon traced from the current image, story 015), or null when the scene has none.</summary>
-        public Collider2D Collider => _collider != null ? _collider : GetComponent<PolygonCollider2D>();
+        /// <summary>The wall's solid box (full playfield height, ending at the front face), or null when the scene has none.</summary>
+        public Collider2D Collider => _collider != null ? _collider : GetComponent<Collider2D>();
+
+        /// <summary>Distance from a world point to the nearest point of the wall's box (0 inside it). Repair range is measured with this, so any y along the wall counts.</summary>
+        /// <param name="point">World point.</param>
+        public float DistanceTo(Vector2 point)
+        {
+            var box = Collider;
+            return box == null ? (point - Position).magnitude : (box.ClosestPoint(point) - point).magnitude;
+        }
 
         /// <summary>Raised on every machine when <see cref="Health"/> changes (previous, current).</summary>
         public event Action<int, int> OnHealthChanged;
@@ -121,19 +131,13 @@ namespace LastWave.Base
             _config = GameConfig.Instance;
             _health = _config.BaseMaxHealth;
             _shown = _config.BaseMaxHealth;
-            if (_renderer != null)
-            {
-                // The image is placed so its ground line sits at BasePosition + BaseGroundOffsetY (pivot is the outline bottom centre).
-                _renderer.transform.localPosition = new Vector3(0f, _config.BaseGroundOffsetY, 0f);
-            }
-            _collider = GetComponent<PolygonCollider2D>();
-            ApplyMap();
-            MatchSetup.Changed += ApplyMap;
+            _collider = GetComponent<Collider2D>();
+            _city = GetComponent<CityWall>();
 
             _network = NetworkManager.Singleton;
             if (_network == null || !_network.IsListening)
             {
-                Debug.LogWarning("BaseHealth: no running NetworkManager (game scene opened without a room); base health is local only.");
+                Debug.LogWarning("BaseHealth: no running NetworkManager (game scene opened without a room); wall health is local only.");
                 return;
             }
 
@@ -141,6 +145,12 @@ namespace LastWave.Base
             _network.CustomMessagingManager.RegisterNamedMessageHandler(StateMessage, HandleState);
             if (_network.IsServer)
             {
+                if (DebugStartFraction >= 0f) // test aid: see the damaged and destroyed looks at once
+                {
+                    _health = _config.BaseMaxHealth * Mathf.Clamp(DebugStartFraction, 0.01f, 1f);
+                    _shown = BaseRules.DisplayHealth(_health);
+                    ApplyLook();
+                }
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(StateRequestMessage, HandleStateRequest);
             }
             else
@@ -154,7 +164,6 @@ namespace LastWave.Base
 
         private void OnDestroy()
         {
-            MatchSetup.Changed -= ApplyMap;
             // During shutdown the messaging manager may already be gone.
             var messaging = _network != null ? _network.CustomMessagingManager : null;
             if (messaging == null) return;
@@ -250,94 +259,23 @@ namespace LastWave.Base
             if (destroyed && !wasDestroyed) OnBaseDestroyed?.Invoke();
         }
 
-        // Story 026: (re)builds the sprites and hitboxes from the chosen map. Does nothing when the map did not change.
-        private void ApplyMap()
-        {
-            var map = MatchSetup.CurrentMap(_config);
-            if (map == _map) return;
-            _map = map;
-            _sprites = null;
-            _hitboxes = null;
-            _shownLook = -1;
-            // Story 015: trace all three outlines now, so a state change mid-game never stalls on an outline trace.
-            for (int i = 0; i < 3; i++) GetHitbox(i);
-            ApplyLook();
-        }
-
-        // Story 015: the image follows the shown health (same on every machine): intact, damaged, destroyed.
+        // Story 048: the look follows the shown health (same on every machine): normal, damaged, destroyed.
         private void ApplyLook()
         {
-            if (_renderer == null) return;
-            int index = _destroyed ? 2 : BaseRules.LookIndexFor(_shown, _config.BaseMaxHealth, _config.BaseDamagedThreshold);
-            var sprite = GetSprite(index);
-            if (sprite != null) _renderer.sprite = sprite;
-
-            // Story 015: the solid hitbox follows the picture, swapped only when the state changes (same on every machine).
+            if (_city == null) return;
+            int index = _destroyed ? 2 : BaseRules.LookIndexFor(_shown, _config.BaseMaxHealth, _config.WallDamagedThreshold, _config.WallDestroyedThreshold);
             if (index == _shownLook) return;
             _shownLook = index;
-            var hitbox = GetHitbox(index);
-            if (hitbox != null) hitbox.ApplyTo(_collider, facingRight: true);
+            _city.SetLook(index);
         }
 
-        // Traced once per state from the state's sprite, in the Base object's local space (the Visual child sits at the ground offset).
-        private SpriteHitbox GetHitbox(int index)
-        {
-            if (_collider == null || _renderer == null) return null;
-            if (_hitboxes == null) _hitboxes = new SpriteHitbox[3];
-            if (_hitboxes[index] != null) return _hitboxes[index];
-
-            var sprite = GetSprite(index);
-            if (sprite == null) return null;
-
-            // Trace only the building: a copy of the sprite cut off at BaseHitboxBottomPixels, so the flat foundation
-            // patch below it stays walkable. The pivot is kept at the same image point, so the traced shape lands
-            // exactly where the drawn base is.
-            Texture2D texture = sprite.texture;
-            float cutRow = Mathf.Clamp(_map.BaseHitboxBottomPixels[index], 1f, texture.height); // from the image top
-            var cutRect = new Rect(0f, texture.height - cutRow, texture.width, cutRow);
-            Vector2 pivotPixels = sprite.pivot - new Vector2(0f, cutRect.y);                      // same image point
-            var hitboxSprite = Sprite.Create(texture, cutRect,
-                new Vector2(pivotPixels.x / cutRect.width, pivotPixels.y / cutRect.height), sprite.pixelsPerUnit, 0, SpriteMeshType.FullRect);
-            hitboxSprite.name = sprite.name + "-hitbox";
-
-            var visual = _renderer.transform;
-            _hitboxes[index] = SpriteHitbox.Get(hitboxSprite, visual.localPosition, visual.localScale,
-                _config.BaseHitboxTolerance, _config.HitboxMinPathArea);
-            return _hitboxes[index];
-        }
-
-        // Sprites are made from the textures once, in code (no importer slicing). The pivot is the bottom centre of
-        // the outline of that image, so all three stand on the same ground line at the same pixels per unit.
-        private Sprite GetSprite(int index)
-        {
-            if (_sprites == null) _sprites = new Sprite[3];
-            if (_sprites[index] != null) return _sprites[index];
-
-            Texture2D texture = _map.GetBaseTexture(index);
-            if (texture == null) texture = _textures[index];
-            if (texture == null) return null;
-            float ppu = _map.BaseOutlinePixelWidth / Mathf.Max(0.01f, _config.BaseWorldWidth);
-            float bottomRow = _map.BaseOutlineBottomPixels[index];   // counted from the image top
-            float centreColumn = _map.BaseOutlineCenterPixels[index];
-            var pivot = new Vector2(centreColumn / texture.width, (texture.height - bottomRow) / texture.height);
-            var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), pivot, ppu, 0, SpriteMeshType.FullRect);
-            sprite.name = texture.name;
-            _sprites[index] = sprite;
-            return sprite;
-        }
-
+        // Story 048: the wall bar is fixed on the screen (the wall is taller than the view), under the minimap.
         private void OnGUI()
         {
             if (_config == null || Event.current.type != EventType.Repaint) return;
-            var cam = Camera.main;
-            if (cam == null) return;
-
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * _config.BaseBarOffsetY);
-            if (screen.z < 0f) return;
-
-            // Story 017: the shield frame, sized in reference pixels.
-            Vector2 size = _config.BaseBarSize * UiSkin.Scale;
-            var back = new Rect(screen.x - size.x * 0.5f, Screen.height - screen.y - size.y * 0.5f, size.x, size.y);
+            float scale = UiSkin.Scale;
+            Vector2 size = _config.BaseBarSize * scale;
+            var back = new Rect(_config.WallBarPosition.x * scale, _config.WallBarPosition.y * scale, size.x, size.y);
             float fraction = Mathf.Clamp01((float)_shown / _config.BaseMaxHealth);
             UiSkin.Bar(back, _config.HudBaseBarTexture, _config.HudBaseBarBorder, _config.HudBaseBarFillInset, fraction,
                 _config.BaseBarFillColor, _config.HealthBarBackColor);

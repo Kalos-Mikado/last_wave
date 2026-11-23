@@ -8,7 +8,7 @@ namespace LastWave.Player
 {
     /// <summary>
     /// The one place for the interact key (E): holding it revives a downed friend (brief MVP feature 5) or
-    /// repairs a damaged base (feature 4). When both are in range, REVIVE WINS: a downed friend is more
+    /// repairs the damaged city wall (feature 4, story 048). When both are in range, REVIVE WINS: a downed friend is more
     /// urgent than the base, and the revive timer would otherwise never get a chance to finish.
     /// The owner only tells the server "I am / am not interacting"; the server re-checks everything every
     /// frame with its own copy of the positions (reviver standing, friend downed and in range, or base in
@@ -140,7 +140,8 @@ namespace LastWave.Player
 
         private bool InRange()
         {
-            return BaseRules.IsInRange(transform.position, _base.Position, GameConfig.Instance.RepairRange);
+            // Story 048: any point along the wall counts: the range is to the wall's nearest point.
+            return _base.DistanceTo(transform.position) <= GameConfig.Instance.RepairRange;
         }
 
         // The nearest OTHER downed player within the revive range, or null. Uses this machine's copy of the

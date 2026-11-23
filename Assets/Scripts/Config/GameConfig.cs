@@ -768,6 +768,44 @@ namespace LastWave.Config
         /// </summary>
         public Vector2 BaseColliderSize = new Vector2(2.9f, 2.3f);
 
+        // ---- Story 048: city wall at the far left, replacing the base (Brief MVP feature 48) ----
+
+        /// <summary>Story 048: world height of one wall segment picture (the wall is a vertical stack of them). Width follows the picture's aspect.</summary>
+        [Min(0.5f)] public float WallSegmentHeight = 4f;
+
+        /// <summary>Story 048: minimum overlap between stacked segments, in world units (hides the double steel beam at the seam). The stack is spread evenly so it fills the playfield exactly, so the real overlap is this or a little more.</summary>
+        [Min(0f)] public float WallSegmentOverlap = 0.12f;
+
+        /// <summary>Story 048: world X of the wall's front face (the right edge of the drawn wall, traced from the picture's alpha), measured from <see cref="MapLeftEdgeX"/>.</summary>
+        [Min(0f)] public float WallFrontX = 2.4f;
+
+        /// <summary>Story 048: how deep the wall's solid box is, in world units, running left from the front face.</summary>
+        [Min(0.1f)] public float WallColliderDepth = 2.4f;
+
+        /// <summary>Story 048: sorting order of the wall segments: under players, enemies and their drop shadows (ShadowSortingOrder), above the map.</summary>
+        public int WallSortingOrder = -3;
+
+        /// <summary>Story 048: true = the wall runs the whole map picture height (to the top and bottom screen edges); false = only the walkable playfield between the rock bands.</summary>
+        public bool WallFullHeight = true;
+
+        /// <summary>Story 048: true = the middle segment uses the gate picture; false = every segment is the plain wall (the user's 2026-11-23 wall has no gate).</summary>
+        public bool WallUseGate = false;
+
+        /// <summary>Story 048: the wall shows the damaged look at or below this fraction of <see cref="BaseMaxHealth"/> (above it: normal/gate segments).</summary>
+        [Range(0f, 1f)] public float WallDamagedThreshold = 0.66f;
+
+        /// <summary>Story 048: the wall shows the destroyed look at or below this fraction of <see cref="BaseMaxHealth"/>.</summary>
+        [Range(0f, 1f)] public float WallDestroyedThreshold = 0.33f;
+
+        /// <summary>Story 048: a picture pixel counts as wall (for tracing the front face) when its alpha is above this.</summary>
+        [Range(0f, 1f)] public float WallAlphaThreshold = 0.5f;
+
+        /// <summary>Story 048: wall health bar top-left, in reference pixels from the screen's top-left (under the minimap).</summary>
+        public Vector2 WallBarPosition = new Vector2(16f, 76f);
+
+        /// <summary>Story 048: world X of the wall's front face for the given map (players spawn and repair relative to it).</summary>
+        public float WallFrontWorldX => MapLeftEdgeX + WallFrontX;
+
         /// <summary>Sorting order of the map background sprite. Keep it below every other sprite (the base is -1, characters 0).</summary>
         public int MapSortingOrder = -100;
 
@@ -827,13 +865,13 @@ namespace LastWave.Config
 
         /// <summary>
         /// Where players start, and where a dead player respawns and everyone returns after Restart, relative to
-        /// <see cref="BasePosition"/>, in world units (guessed: just to the right of the base). Players are spread
+        /// the wall's front face (<see cref="WallFrontWorldX"/>, y 0), in world units (just to the right of the wall). Players are spread
         /// along Y by <see cref="SpawnSpacing"/> by slot so they do not stack (the lane is horizontal).
         /// </summary>
         public Vector2 PlayerSpawnOffset = new Vector2(2f, 0f);
 
         /// <summary>
-        /// The one spawn formula (story 009): base position + <see cref="PlayerSpawnOffset"/> + vertical spread by
+        /// The one spawn formula (story 009, story 048: the wall's front face at y 0 + <see cref="PlayerSpawnOffset"/> + vertical spread by
         /// slot (client id modulo <see cref="MaxPlayers"/>), centred on the spawn point. Used for start, respawn and Restart.
         /// </summary>
         /// <param name="ownerClientId">Network client id of the player's owner.</param>
@@ -841,7 +879,7 @@ namespace LastWave.Config
         {
             int slot = PlayerSlot(ownerClientId);
             float centre = (MaxPlayers - 1) * 0.5f;
-            return BasePosition + PlayerSpawnOffset + Vector2.up * ((slot - centre) * SpawnSpacing);
+            return new Vector2(WallFrontWorldX, 0f) + PlayerSpawnOffset + Vector2.up * ((slot - centre) * SpawnSpacing);
         }
 
         /// <summary>The player slot, 0 to <see cref="MaxPlayers"/> - 1: client id modulo MaxPlayers (story 009). Same on every machine.</summary>
@@ -1131,7 +1169,7 @@ namespace LastWave.Config
         // Texts are plain English like the rest of the UI. Every size, colour and time is a first guess.
 
         /// <summary>Cause line on the lose screen when the base reached 0 health.</summary>
-        public string LoseBaseText = "The base was destroyed";
+        public string LoseBaseText = "The city wall was destroyed";
 
         /// <summary>Cause line on the lose screen when every player is dead.</summary>
         public string LoseEveryoneText = "Everyone is down";
