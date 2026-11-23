@@ -89,12 +89,14 @@ namespace LastWave.Base
         private float _health;      // server only: exact value
         private int _shown;         // every machine: whole points, same everywhere
         private bool _destroyed;    // every machine
+        private int _max;           // every machine: the wall's current maximum health (story 042: the team shop can raise it)
+        private int _sentMax;       // server: the maximum the last state message carried
 
         /// <summary>Whole-point health, 0 up to <see cref="MaxHealth"/>. Same value on every machine (clients: via message).</summary>
         public int Health => _shown;
 
-        /// <summary>Starting and highest health, from <see cref="GameConfig.BaseMaxHealth"/>.</summary>
-        public int MaxHealth => _config != null ? _config.BaseMaxHealth : GameConfig.Instance.BaseMaxHealth;
+        /// <summary>Highest health: <see cref="GameConfig.BaseMaxHealth"/> plus what the team shop added (story 042). Same value on every machine.</summary>
+        public int MaxHealth => _config != null ? _max : GameConfig.Instance.BaseMaxHealth;
 
         /// <summary>True once health reached 0; turns back only through <see cref="ServerReset"/> (a restart).</summary>
         public bool IsDestroyed => _destroyed;
@@ -129,8 +131,10 @@ namespace LastWave.Base
         private void Start()
         {
             _config = GameConfig.Instance;
-            _health = _config.BaseMaxHealth;
-            _shown = _config.BaseMaxHealth;
+            _max = _config.BaseMaxHealth;
+            _sentMax = _max;
+            _health = _max;
+            _shown = _max;
             _collider = GetComponent<Collider2D>();
             _city = GetComponent<CityWall>();
 
@@ -147,7 +151,7 @@ namespace LastWave.Base
             {
                 if (DebugStartFraction >= 0f) // test aid: see the damaged and destroyed looks at once
                 {
-                    _health = _config.BaseMaxHealth * Mathf.Clamp(DebugStartFraction, 0.01f, 1f);
+                    _health = _max * Mathf.Clamp(DebugStartFraction, 0.01f, 1f);
                     _shown = BaseRules.DisplayHealth(_health);
                     ApplyLook();
                 }
@@ -193,7 +197,7 @@ namespace LastWave.Base
         {
             if (!IsServerRunning("BaseHealth.Repair")) return;
             if (_health <= 0f || Flow.GameOutcome.IsOver) return; // story 007: no repairing after the game ended
-            SetServerHealth(BaseRules.ApplyRepair(_health, _config.BaseMaxHealth, perSecond, deltaSeconds));
+            SetServerHealth(BaseRules.ApplyRepair(_health, _max, perSecond, deltaSeconds));
         }
 
         /// <summary>
@@ -205,7 +209,7 @@ namespace LastWave.Base
         {
             if (!IsServerRunning("BaseHealth.ServerHeal")) return;
             if (_health <= 0f || fraction <= 0f || Flow.GameOutcome.IsOver) return;
-            SetServerHealth(Mathf.Min(_config.BaseMaxHealth, _health + _config.BaseMaxHealth * fraction));
+            SetServerHealth(Mathf.Min(_max, _health + _max * fraction));
         }
 
         /// <summary>
@@ -215,7 +219,23 @@ namespace LastWave.Base
         public void ServerReset()
         {
             if (!IsServerRunning("BaseHealth.ServerReset")) return;
-            SetServerHealth(_config.BaseMaxHealth);
+            _max = _config.BaseMaxHealth; // story 042: shop additions to the maximum end with the game
+            SetServerHealth(_max);
+        }
+
+        /// <summary>
+        /// Server only (story 042, team shop): raises the wall's maximum health by <paramref name="amount"/> and adds the same
+        /// amount to its current health (a living wall), like a player's max health upgrade. Synchronised to every machine.
+        /// Ignored (with a warning) on a client; returns false for an amount of 0 or less, a destroyed wall or while the game is over.
+        /// </summary>
+        /// <param name="amount">Points to add to the maximum, positive.</param>
+        public bool ServerRaiseMaxHealth(int amount)
+        {
+            if (!IsServerRunning("BaseHealth.ServerRaiseMaxHealth")) return false;
+            if (amount <= 0 || _health <= 0f || Flow.GameOutcome.IsOver) return false;
+            _max += amount;
+            SetServerHealth(Mathf.Min(_max, _health + amount));
+            return true;
         }
 
         private bool IsServerRunning(string caller)
@@ -234,31 +254,36 @@ namespace LastWave.Base
             _health = value;
             int shown = BaseRules.DisplayHealth(_health);
             bool destroyed = _health <= 0f;
-            if (shown == _shown && destroyed == _destroyed) return;
+            if (shown == _shown && destroyed == _destroyed && _max == _sentMax) return;
+            _sentMax = _max;
 
-            using var writer = CreateStateWriter(shown, destroyed);
+            using var writer = CreateStateWriter(shown, destroyed, _max);
             _network.CustomMessagingManager.SendNamedMessageToAll(StateMessage, writer); // host: handled through loopback
         }
 
         private void HandleStateRequest(ulong senderClientId, FastBufferReader payload)
         {
-            using var writer = CreateStateWriter(_shown, _destroyed);
+            using var writer = CreateStateWriter(_shown, _destroyed, _max);
             _network.CustomMessagingManager.SendNamedMessage(StateMessage, senderClientId, writer);
         }
 
-        private static FastBufferWriter CreateStateWriter(int shown, bool destroyed)
+        private static FastBufferWriter CreateStateWriter(int shown, bool destroyed, int max)
         {
-            var writer = new FastBufferWriter(sizeof(int) * 2, Allocator.Temp);
+            var writer = new FastBufferWriter(sizeof(int) * 3, Allocator.Temp);
             writer.WriteValueSafe(shown);
             writer.WriteValueSafe(destroyed ? 1 : 0);
+            writer.WriteValueSafe(max);
             return writer;
         }
 
         // Every machine, the server included (loopback): the one place the shown state changes.
         private void HandleState(ulong senderClientId, FastBufferReader payload)
         {
+            if (senderClientId != NetworkManager.ServerClientId) return; // only the server's messages count
             payload.ReadValueSafe(out int shown);
             payload.ReadValueSafe(out int destroyedFlag);
+            payload.ReadValueSafe(out int max);
+            if (max > 0) _max = max;
             bool destroyed = destroyedFlag != 0;
 
             int previous = _shown;
@@ -275,7 +300,7 @@ namespace LastWave.Base
         private void ApplyLook()
         {
             if (_city == null) return;
-            int index = _destroyed ? 2 : BaseRules.LookIndexFor(_shown, _config.BaseMaxHealth, _config.WallDamagedThreshold, _config.WallDestroyedThreshold);
+            int index = _destroyed ? 2 : BaseRules.LookIndexFor(_shown, _max, _config.WallDamagedThreshold, _config.WallDestroyedThreshold);
             if (index == _shownLook) return;
             _shownLook = index;
             _city.SetLook(index);
@@ -288,7 +313,7 @@ namespace LastWave.Base
             float scale = UiSkin.Scale;
             Vector2 size = _config.BaseBarSize * scale;
             var back = new Rect(_config.WallBarPosition.x * scale, _config.WallBarPosition.y * scale, size.x, size.y);
-            float fraction = Mathf.Clamp01((float)_shown / _config.BaseMaxHealth);
+            float fraction = Mathf.Clamp01((float)_shown / Mathf.Max(1, _max));
             UiSkin.Bar(back, _config.HudBaseBarTexture, _config.HudBaseBarBorder, _config.HudBaseBarFillInset, fraction,
                 _config.BaseBarFillColor, _config.HealthBarBackColor);
         }

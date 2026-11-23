@@ -45,6 +45,10 @@ public class ScreenshotOnArg : MonoBehaviour
         // 0.2 = destroyed look; the lowest is 0.01 so the game does not end). Give it to the host. Absent in a normal run.
         if (float.TryParse(Arg("--wall-health"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float wallHealth))
             LastWave.Base.BaseHealth.DebugStartFraction = Mathf.Clamp01(wallHealth);
+        // Story 042: --cash <n> starts the host with n team cash; --rest opens the team shop from the start until level 1 begins
+        // (the first-wave delay, 20 s by default). Host-side; TeamCash ignores both outside the Editor and Development builds.
+        if (int.TryParse(Arg("--cash"), out int cash) && cash > 0) LastWave.Flow.TeamCash.DebugStartCash = cash;
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--rest") >= 0) LastWave.Flow.TeamCash.DebugStartRest = true;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

@@ -2079,6 +2079,201 @@ namespace LastWave.Config
         /// <summary>Scene the host loads for everyone when pressing Start.</summary>
         public string GameSceneName = "Game";
 
+        // ---- Story 042: team cash and the team shop (Brief MVP feature 42). Every number and text is a first guess. ----
+
+        /// <summary>Story 042: team cash paid when a Normal enemy is killed.</summary>
+        [Min(0)] public int CashKillNormal = 5;
+
+        /// <summary>Story 042: team cash paid when a Charger is killed.</summary>
+        [Min(0)] public int CashKillCharger = 10;
+
+        /// <summary>Story 042: team cash paid when a Spitter is killed.</summary>
+        [Min(0)] public int CashKillSpitter = 10;
+
+        /// <summary>Story 042: team cash paid when a Bomber is killed (not when it blows itself up).</summary>
+        [Min(0)] public int CashKillBomber = 12;
+
+        /// <summary>Story 042: team cash paid when a Brute is killed.</summary>
+        [Min(0)] public int CashKillBrute = 20;
+
+        /// <summary>Story 042: team cash paid when a mini-boss is killed.</summary>
+        [Min(0)] public int CashKillMiniBoss = 100;
+
+        /// <summary>Story 042: team cash paid when the boss is killed.</summary>
+        [Min(0)] public int CashKillBoss = 250;
+
+        /// <summary>Story 042: the kill reward for an enemy kind, from the <c>CashKill...</c> fields.</summary>
+        /// <param name="kind">The enemy kind that died.</param>
+        public int CashForKind(EnemyKind kind)
+        {
+            switch (kind)
+            {
+                case EnemyKind.Charger: return CashKillCharger;
+                case EnemyKind.Spitter: return CashKillSpitter;
+                case EnemyKind.Bomber: return CashKillBomber;
+                case EnemyKind.Brute: return CashKillBrute;
+                case EnemyKind.MiniBoss: return CashKillMiniBoss;
+                case EnemyKind.Boss: return CashKillBoss;
+                default: return CashKillNormal;
+            }
+        }
+
+        /// <summary>Story 042: the cash plate's gap from the screen's top-right corner (x from the right, y from the top), reference pixels. Sits right under the room strip.</summary>
+        public Vector2 CashPlatePosition = new Vector2(16f, 70f);
+
+        /// <summary>Story 042: size of the cash plate (width, height), reference pixels; drawn on <see cref="HudRoomPlateTexture"/>.</summary>
+        public Vector2 CashPlateSize = new Vector2(400f, 46f);
+
+        /// <summary>Story 042: font size of the cash plate text, reference pixels.</summary>
+        [Min(8)] public int CashFontSize = 24;
+
+        /// <summary>Story 042: colour of the cash plate text.</summary>
+        public Color CashTextColor = new Color(1f, 0.82f, 0.25f, 1f);
+
+        /// <summary>Story 042: cash plate text; {0} is the label, {1} the team's cash.</summary>
+        public string CashFormat = "{0}: {1}";
+
+        /// <summary>Story 042: the word before the amount on the cash plate.</summary>
+        public string CashLabel = "Cash";
+
+        /// <summary>Story 042: price of each shop item in team cash, in item order: repair wall, reinforce wall, revival potion, turret.</summary>
+        public int[] ShopPrices = { 60, 120, 90, 80 };
+
+        /// <summary>Story 042: button name of each shop item, same order as <see cref="ShopPrices"/>.</summary>
+        public string[] ShopNames = { "Repair wall", "Reinforce wall", "Revival potion", "Turret" };
+
+        /// <summary>Story 042: one line under each button; {0} is the item's amount (repair percent, extra wall health, revive percent, turret seconds).</summary>
+        public string[] ShopDescriptions =
+        {
+            "Instantly restores {0}% of the wall's health",
+            "+{0} maximum wall health",
+            "Instantly revives fallen allies ({0}% health)",
+            "Shoots the nearest enemy for {0} seconds",
+        };
+
+        /// <summary>Story 042: toast when an item cannot be used now, same order as <see cref="ShopPrices"/>.</summary>
+        public string[] ShopUnusableTexts =
+        {
+            "The wall does not need repairs",
+            "The wall cannot be reinforced further",
+            "Nobody needs reviving",
+            "No room for another turret",
+        };
+
+        /// <summary>Story 042: share of the wall's maximum health the repair item restores (0.5 = half).</summary>
+        [Range(0f, 1f)] public float ShopRepairFraction = 0.5f;
+
+        /// <summary>Story 042: maximum health the reinforce item adds to the wall.</summary>
+        [Min(1)] public int ShopWallMaxHealthAdd = 100;
+
+        /// <summary>Story 042: the wall's maximum health can be raised by the shop up to this value (the item is unusable at it).</summary>
+        [Min(1)] public int ShopWallMaxHealthCap = 1000;
+
+        /// <summary>Story 042: share of max health the revival potion gives a revived player (1 = full).</summary>
+        [Range(0.01f, 1f)] public float ShopReviveHealthFraction = 1f;
+
+        /// <summary>Story 042: seconds a bought turret exists.</summary>
+        [Min(1f)] public float TurretDurationSeconds = 30f;
+
+        /// <summary>Story 042: damage of one turret shot (through the same path as a player's bullet).</summary>
+        [Min(1)] public int TurretDamage = 8;
+
+        /// <summary>Story 042: shots per second of one turret.</summary>
+        [Min(0.1f)] public float TurretShotsPerSecond = 3f;
+
+        /// <summary>Story 042: world units a turret reaches.</summary>
+        [Min(0.5f)] public float TurretRange = 6f;
+
+        /// <summary>Story 042: most turrets at once; the item is unusable while this many exist.</summary>
+        [Range(1, 8)] public int TurretMaxActive = 4;
+
+        /// <summary>Story 042: world units in front of the wall's front face a turret stands.</summary>
+        public float TurretOffsetX = 1f;
+
+        /// <summary>Story 042: world units between two turrets' rows (they line up on the wall, centred on y 0).</summary>
+        [Min(0.1f)] public float TurretSpacingY = 2f;
+
+        /// <summary>Story 042: size of the turret's square, world units.</summary>
+        public Vector2 TurretSize = new Vector2(0.6f, 0.6f);
+
+        /// <summary>Story 042: colour of the turret's square (placeholder look).</summary>
+        public Color TurretColor = new Color(0.95f, 0.75f, 0.2f, 1f);
+
+        /// <summary>Story 042: sorting order of a turret and its tracer.</summary>
+        public int TurretSortingOrder = 1;
+
+        /// <summary>Story 042: seconds a turret's tracer line stays on screen.</summary>
+        [Min(0.01f)] public float TurretTracerSeconds = 0.08f;
+
+        /// <summary>Story 042: thickness of the tracer line, world units.</summary>
+        [Min(0.01f)] public float TurretTracerWidth = 0.06f;
+
+        /// <summary>Story 042: colour of the tracer line.</summary>
+        public Color TurretTracerColor = new Color(1f, 0.95f, 0.5f, 1f);
+
+        /// <summary>Story 042: the shop panel's title.</summary>
+        public string ShopTitle = "Team shop";
+
+        /// <summary>Story 042: text on a shop button; {0} is the item name, {1} its price.</summary>
+        public string ShopButtonFormat = "{0}  -  {1}";
+
+        /// <summary>Story 042: toast after a purchase; {0} is the item name.</summary>
+        public string ShopBoughtFormat = "Bought: {0}";
+
+        /// <summary>Story 042: toast when the team cannot afford the item.</summary>
+        public string ShopNotEnoughCashText = "Not enough cash";
+
+        /// <summary>Story 042: toast when the shop is closed (no rest right now, or the game is over).</summary>
+        public string ShopClosedText = "The shop is closed";
+
+        /// <summary>Story 042: the shop panel's gap from the screen's top (reference pixels); it sits at the right edge under the cash plate, clear of the upgrade cards.</summary>
+        [Min(0f)] public float ShopPanelTop = 130f;
+
+        /// <summary>Story 042: gap between the shop panel and the screen's right edge, reference pixels.</summary>
+        [Min(0f)] public float ShopPanelRightMargin = 16f;
+
+        /// <summary>Story 042: width of the shop panel, reference pixels.</summary>
+        [Min(100f)] public float ShopPanelWidth = 400f;
+
+        /// <summary>Story 042: space between the panel's edge and its contents, reference pixels.</summary>
+        [Min(0f)] public float ShopPanelPadding = 36f;
+
+        /// <summary>Story 042: height of one shop button, reference pixels.</summary>
+        [Min(16f)] public float ShopButtonHeight = 64f;
+
+        /// <summary>Story 042: gap between two shop rows, reference pixels.</summary>
+        [Min(0f)] public float ShopRowGap = 8f;
+
+        /// <summary>Story 042: font size of the shop title, reference pixels.</summary>
+        [Min(8)] public int ShopTitleFontSize = 28;
+
+        /// <summary>Story 042: font size of a shop button, reference pixels.</summary>
+        [Min(8)] public int ShopButtonFontSize = 22;
+
+        /// <summary>Story 042: font size of the line under a shop button, reference pixels.</summary>
+        [Min(8)] public int ShopDescFontSize = 16;
+
+        /// <summary>Story 042: colour of the line under a shop button.</summary>
+        public Color ShopDescColor = new Color(0.85f, 0.85f, 0.8f, 1f);
+
+        /// <summary>Story 042: opacity of a shop row the team cannot afford or cannot use (it is greyed, but still clickable for the reason toast).</summary>
+        [Range(0f, 1f)] public float ShopDisabledAlpha = 0.45f;
+
+        /// <summary>Story 042: seconds a shop toast stays up.</summary>
+        [Min(0.1f)] public float ShopToastSeconds = 2.5f;
+
+        /// <summary>Story 042: distance from the top of the screen to the toast, reference pixels.</summary>
+        [Min(0f)] public float ShopToastTop = 300f;
+
+        /// <summary>Story 042: font size of the toast, reference pixels.</summary>
+        [Min(8)] public int ShopToastFontSize = 30;
+
+        /// <summary>Story 042: toast colour after a purchase.</summary>
+        public Color ShopToastColor = new Color(0.55f, 1f, 0.55f, 1f);
+
+        /// <summary>Story 042: toast colour for a refused purchase.</summary>
+        public Color ShopToastErrorColor = new Color(1f, 0.5f, 0.45f, 1f);
+
         private static GameConfig _instance;
 
         /// <summary>

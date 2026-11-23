@@ -815,3 +815,70 @@ MonoBehaviour:
   DebugForceOutcomeDelaySeconds: 1
   MenuSceneName: Menu
   GameSceneName: Game
+  CashKillNormal: 5
+  CashKillCharger: 10
+  CashKillSpitter: 10
+  CashKillBomber: 12
+  CashKillBrute: 20
+  CashKillMiniBoss: 100
+  CashKillBoss: 250
+  CashPlatePosition: {x: 16, y: 70}
+  CashPlateSize: {x: 400, y: 46}
+  CashFontSize: 24
+  CashTextColor: {r: 1, g: 0.82, b: 0.25, a: 1}
+  CashFormat: '{0}: {1}'
+  CashLabel: Cash
+  ShopPrices: 3c000000780000005a00000050000000
+  ShopNames:
+  - Repair wall
+  - Reinforce wall
+  - Revival potion
+  - Turret
+  ShopDescriptions:
+  - Instantly restores {0}% of the wall's health
+  - +{0} maximum wall health
+  - Instantly revives fallen allies ({0}% health)
+  - Shoots the nearest enemy for {0} seconds
+  ShopUnusableTexts:
+  - The wall does not need repairs
+  - The wall cannot be reinforced further
+  - Nobody needs reviving
+  - No room for another turret
+  ShopRepairFraction: 0.5
+  ShopWallMaxHealthAdd: 100
+  ShopWallMaxHealthCap: 1000
+  ShopReviveHealthFraction: 1
+  TurretDurationSeconds: 30
+  TurretDamage: 8
+  TurretShotsPerSecond: 3
+  TurretRange: 6
+  TurretMaxActive: 4
+  TurretOffsetX: 1
+  TurretSpacingY: 2
+  TurretSize: {x: 0.6, y: 0.6}
+  TurretColor: {r: 0.95, g: 0.75, b: 0.2, a: 1}
+  TurretSortingOrder: 1
+  TurretTracerSeconds: 0.08
+  TurretTracerWidth: 0.06
+  TurretTracerColor: {r: 1, g: 0.95, b: 0.5, a: 1}
+  ShopTitle: Team shop
+  ShopButtonFormat: '{0}  -  {1}'
+  ShopBoughtFormat: 'Bought: {0}'
+  ShopNotEnoughCashText: Not enough cash
+  ShopClosedText: The shop is closed
+  ShopPanelTop: 130
+  ShopPanelRightMargin: 16
+  ShopPanelWidth: 400
+  ShopPanelPadding: 36
+  ShopButtonHeight: 64
+  ShopRowGap: 8
+  ShopTitleFontSize: 28
+  ShopButtonFontSize: 22
+  ShopDescFontSize: 16
+  ShopDescColor: {r: 0.85, g: 0.85, b: 0.8, a: 1}
+  ShopDisabledAlpha: 0.45
+  ShopToastSeconds: 2.5
+  ShopToastTop: 300
+  ShopToastFontSize: 30
+  ShopToastColor: {r: 0.55, g: 1, b: 0.55, a: 1}
+  ShopToastErrorColor: {r: 1, g: 0.5, b: 0.45, a: 1}

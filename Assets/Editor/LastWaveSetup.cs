@@ -1067,6 +1067,11 @@ namespace LastWave.EditorTools
                 // Story 012: the upgrade cards shown during a wave rest (scene object, no NetworkObject).
                 new GameObject("UpgradeCards").AddComponent<UpgradeCards>();
 
+                // Story 042: the team's shared cash (HUD plate, shop rules, turrets) and the team shop panel shown during the rest
+                // (scene objects, no NetworkObject: state travels in named messages like BaseHealth and WaveManager).
+                new GameObject("TeamCash").AddComponent<TeamCash>();
+                new GameObject("TeamShop").AddComponent<TeamShop>();
+
                 // Story 024: the pause menu opened with Escape (scene object, no NetworkObject).
                 new GameObject("PauseMenu").AddComponent<PauseMenu>();
             }

@@ -58,6 +58,7 @@ namespace LastWave.Enemies
         private float _stunUntil;
         private float _nextSpit;
         private bool _exploded;
+        private bool _suicide;           // server: a Bomber that set itself off (no kill reward, story 042)
         private bool _spitHasTarget;     // Spitter: a target was found in the last physics step
         private Vector2 _spitPoint;      // Spitter: where it aims (the player's centre, or the base's nearest point)
         private float _spitDistance;     // Spitter: distance from here to _spitPoint
@@ -71,6 +72,7 @@ namespace LastWave.Enemies
             ExplosionBuffer.Clear();
             PendingBlasts.Clear();
             _blasting = false;
+            ServerEnemyKilled = null;
         }
 
         // A blast that kills another Bomber does not set it off inside its own loop: that Bomber waits here (dead, still spawned)
@@ -117,6 +119,13 @@ namespace LastWave.Enemies
 
         /// <summary>Raised on the server just before the enemy despawns because its health reached 0.</summary>
         public event Action<Enemy> OnDied;
+
+        /// <summary>
+        /// Story 042, server only: raised for every enemy that is KILLED (health reached 0), just before it despawns. Not raised for
+        /// a despawn without a kill (escorts after the boss, map change, game over) nor for a Bomber that blew itself up at the
+        /// wall or on a player. <c>TeamCash</c> pays the kill reward from it.
+        /// </summary>
+        public static event Action<Enemy> ServerEnemyKilled;
 
         /// <summary>True on every machine while this enemy's hit on a player or the base is playing (see <see cref="GameConfig.EnemyAttackSeconds"/>).</summary>
         public bool IsAttacking => _attacking.Value;
@@ -216,6 +225,7 @@ namespace LastWave.Enemies
             _special = kind.IsSpecial() ? config.GetSpecial(kind) : null;
             _stunUntil = 0f;
             _exploded = false;
+            _suicide = false;
             _spitHasTarget = false;
             _nextSpit = Time.time + (_special != null ? _special.SpitInterval : 0f);
             SetChased(null);
@@ -302,6 +312,7 @@ namespace LastWave.Enemies
         {
             if (!IsSpawned) return;
             OnDied?.Invoke(this);
+            if (!_suicide) ServerEnemyKilled?.Invoke(this); // story 042: only real kills pay cash
             // Story 014: tell every machine this is a kill BEFORE the despawn (RPC and despawn travel in order), so each
             // machine can play the death animation as a local effect. A despawn without this call (end of game,
             // scene cleanup) plays nothing.
@@ -335,6 +346,7 @@ namespace LastWave.Enemies
             if (Kind == EnemyKind.Bomber && _special != null && (atBase || IsBlockedByPlayer(out _, out _)))
             {
                 _health = 0;
+                _suicide = true;
                 ApplyExplosion();
                 Kill();
                 return;
