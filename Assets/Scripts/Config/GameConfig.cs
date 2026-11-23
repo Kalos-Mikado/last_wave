@@ -1410,6 +1410,86 @@ namespace LastWave.Config
         /// <summary>Story 018: height of the end banner in reference pixels; its width follows the trimmed picture's aspect. The banner, cause line and buttons are stacked and centred on the screen.</summary>
         [Min(1f)] public float EndBannerHeight = 420f;
 
+        // ---- Story 041: match summary table and awards on the end screen. Sizes are reference pixels; every value is a first guess. ----
+
+        /// <summary>Story 041: first column header (player name).</summary>
+        public string SummaryPlayerHeader = "Player";
+
+        /// <summary>Story 041: column header, enemies killed.</summary>
+        public string SummaryKillsHeader = "Kills";
+
+        /// <summary>Story 041: column header, damage dealt to enemies.</summary>
+        public string SummaryDamageHeader = "Damage";
+
+        /// <summary>Story 041: column header, wall health restored.</summary>
+        public string SummaryRepairedHeader = "Repaired";
+
+        /// <summary>Story 041: column header, friends revived.</summary>
+        public string SummaryRevivesHeader = "Revives";
+
+        /// <summary>Story 041: column header, times downed.</summary>
+        public string SummaryDownsHeader = "Downs";
+
+        /// <summary>Story 041: row name when no character is known; {0} = player number (slot + 1).</summary>
+        public string PlayerNameFormat = "Player {0}";
+
+        /// <summary>Story 041: row name with the character; {0} = player number (slot + 1), {1} = character name.</summary>
+        public string PlayerNameWithCharacterFormat = "Player {0} ({1})";
+
+        /// <summary>Story 041: award for the most revives.</summary>
+        public string AwardLifesaverText = "Lifesaver";
+
+        /// <summary>Story 041: award for the most wall health repaired.</summary>
+        public string AwardMechanicText = "Mechanic";
+
+        /// <summary>Story 041: award for the most kills.</summary>
+        public string AwardHunterText = "Hunter";
+
+        /// <summary>Story 041: one award line; {0} = award name, {1} = the leader(s), comma separated on a tie.</summary>
+        public string AwardLineFormat = "{0}: {1}";
+
+        /// <summary>Story 041: an award is given only when the best value in its category is at least this (and above 0).</summary>
+        [Min(1)] public int AwardMinimumValue = 1;
+
+        /// <summary>Story 041: width of the summary table.</summary>
+        [Min(100f)] public float EndTableWidth = 920f;
+
+        /// <summary>Story 041: width of the name column; the five number columns share the rest equally.</summary>
+        [Min(50f)] public float EndTableNameWidth = 320f;
+
+        /// <summary>Story 041: height of the header row and of each player row.</summary>
+        [Min(8f)] public float EndTableRowHeight = 36f;
+
+        /// <summary>Story 041: extra offset of the table and awards (x, y), added to their place in the stack under the banner.</summary>
+        public Vector2 EndTableOffset = Vector2.zero;
+
+        /// <summary>Story 041: font size of the table.</summary>
+        [Min(8)] public int EndTableFontSize = 22;
+
+        /// <summary>Story 041: font size of the award lines.</summary>
+        [Min(8)] public int EndAwardFontSize = 24;
+
+        /// <summary>Story 041: height of each award line.</summary>
+        [Min(8f)] public float EndAwardLineHeight = 32f;
+
+        /// <summary>Story 041: colour of the header row text.</summary>
+        public Color EndTableHeaderColor = new Color(1f, 0.85f, 0.4f, 1f);
+
+        /// <summary>Story 041: colour of the numbers.</summary>
+        public Color EndTableNumberColor = Color.white;
+
+        /// <summary>Story 041: background of the header row.</summary>
+        public Color EndTableHeaderBackColor = new Color(1f, 1f, 1f, 0.18f);
+
+        /// <summary>Story 041: background of every player row.</summary>
+        public Color EndTableRowBackColor = new Color(0f, 0f, 0f, 0.45f);
+
+        /// <summary>Story 041: colour of the award lines.</summary>
+        public Color EndAwardColor = new Color(1f, 0.85f, 0.4f, 1f);
+
+        /// <summary>Story 041: the stack (banner, table, awards, buttons) is shrunk to fit this fraction of the screen height when it would be taller.</summary>
+        [Range(0.5f, 1f)] public float EndMaxStackFraction = 0.96f;
+
         /// <summary>
         /// Gap between the room strip and the screen corner given by <see cref="RoomStripAnchor"/>, in reference pixels (story 017)
         /// (x from the left or right edge, y from the top or bottom edge).

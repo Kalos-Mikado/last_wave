@@ -108,7 +108,7 @@ namespace LastWave.Player
             {
                 HitRpc(transform.position); // story 014: the spark, before the damage and despawns below
                 // Story 031: the direction lets a Brute take less damage from a front hit.
-                enemy.TakeBulletDamage(Damage, _body.linearVelocity);
+                enemy.TakeBulletDamage(Damage, _body.linearVelocity, ShooterClientId);
             }
 
             // An enemy (damaged above) or anything else solid (the base): the bullet ends.

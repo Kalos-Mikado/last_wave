@@ -267,6 +267,17 @@ namespace LastWave.Enemies
         /// <param name="amount">Points of damage, positive.</param>
         public void TakeDamage(int amount)
         {
+            TakeDamageFrom(amount, NoShooter);
+        }
+
+        /// <summary>Story 041: shooter id meaning "not a player" (turret, mine, blast): such damage and kills are credited to nobody.</summary>
+        public const ulong NoShooter = ulong.MaxValue;
+
+        /// <summary>Story 041, server: client id of whoever dealt the latest damage (the killing blow when it died), or <see cref="NoShooter"/>.</summary>
+        public ulong LastShooterClientId { get; private set; } = NoShooter;
+
+        private void TakeDamageFrom(int amount, ulong shooterClientId)
+        {
             if (!IsServer)
             {
                 Debug.LogWarning("Enemy.TakeDamage is server-only; call ignored.");
@@ -274,6 +285,8 @@ namespace LastWave.Enemies
             }
             if (amount <= 0 || _health <= 0 || !IsSpawned) return;
 
+            LastShooterClientId = shooterClientId;
+            Flow.MatchStats.ServerAddDamage(shooterClientId, Mathf.Min(amount, _health)); // story 041: health actually removed
             _health -= amount;
             if (Kind.IsBoss()) _shownHealth.Value = Mathf.Max(_health, 0);
             if (_health > 0) return;
@@ -298,13 +311,14 @@ namespace LastWave.Enemies
         /// </summary>
         /// <param name="amount">Points of damage, positive.</param>
         /// <param name="bulletDirection">The bullet's direction of flight.</param>
-        public void TakeBulletDamage(int amount, Vector2 bulletDirection)
+        /// <param name="shooterClientId">Story 041: client id of the player who fired (credited with the damage and a kill); <see cref="NoShooter"/> for a turret.</param>
+        public void TakeBulletDamage(int amount, Vector2 bulletDirection, ulong shooterClientId = NoShooter)
         {
             if (Kind == EnemyKind.Brute && _special != null && Vector2.Dot(bulletDirection, Heading()) < 0f)
             {
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * _special.FrontDamageFactor));
             }
-            TakeDamage(amount);
+            TakeDamageFrom(amount, shooterClientId);
         }
 
         // Story 031, server: the way this enemy faces. While it holds a player up it faces that player (_face); otherwise the way

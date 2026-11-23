@@ -87,18 +87,35 @@ namespace LastWave.UI
                 GUI.color = previousColor;
             }
 
-            // Layout in screen pixels from reference-pixel config.
-            float s = UiSkin.Scale;
+            // Layout in screen pixels from reference-pixel config. The match summary (story 041) sits between the banner / cause
+            // and the buttons; when the whole stack would be taller than the screen, everything is shrunk by `fit`.
+            var rows = MatchStats.Current != null ? MatchStats.Current.Rows : null;
+            int rowCount = rows != null ? rows.Count : 0;
+            var awards = rowCount > 0 ? MatchStats.BuildAwardLines(rows, config) : null;
+            int awardCount = awards != null ? awards.Count : 0;
+
+            float refGap = config.EndSpacing;
+            float refCause = win ? 0f : config.EndCauseFontSize * 1.5f + refGap;
+            float refInfo = config.EndInfoFontSize * 1.6f;
+            float refRestart = isHost ? config.EndButtonSize.y : refInfo;
+            float refTable = rowCount > 0
+                ? config.EndTableRowHeight * (1 + rowCount) + (awardCount > 0 ? refGap * 0.5f + awardCount * config.EndAwardLineHeight : 0f) + refGap
+                : 0f;
+            float refTotal = config.EndBannerHeight + refGap + refCause + refTable + refRestart + refGap + config.EndButtonSize.y;
+            float fit = Mathf.Min(1f, Screen.height * config.EndMaxStackFraction / (refTotal * UiSkin.Scale));
+            int FontPx(int size) => Mathf.Max(1, Mathf.RoundToInt(size * fit));
+
+            float s = UiSkin.Scale * fit;
             var banner = UiSkin.Trimmed(win ? config.EndWinBannerTexture : config.EndLoseBannerTexture);
             float bannerHeight = config.EndBannerHeight * s;
             float bannerWidth = bannerHeight * banner.width / banner.height;
-            float gap = config.EndSpacing * s;
+            float gap = refGap * s;
             float causeLine = config.EndCauseFontSize * 1.5f * s;
             float causeHeight = win ? 0f : causeLine + gap;
-            float infoHeight = config.EndInfoFontSize * 1.6f * s;
+            float infoHeight = refInfo * s;
             Vector2 button = config.EndButtonSize * s;
             float restartHeight = isHost ? button.y : infoHeight;
-            float total = bannerHeight + gap + causeHeight + restartHeight + gap + button.y;
+            float total = refTotal * s;
             float y = (Screen.height - total) * 0.5f;
             float centerX = Screen.width * 0.5f;
 
@@ -108,34 +125,40 @@ namespace LastWave.UI
             if (!win)
             {
                 string cause = outcome.Result == GameResult.LoseBase ? config.LoseBaseText : config.LoseEveryoneText;
-                UiSkin.Label(new Rect(0f, y, Screen.width, causeLine), cause, config.EndCauseFontSize, TextAnchor.MiddleCenter,
+                UiSkin.Label(new Rect(0f, y, Screen.width, causeLine), cause, FontPx(config.EndCauseFontSize), TextAnchor.MiddleCenter,
                     config.EndTextColor, FontStyle.Bold);
                 y += causeHeight;
+            }
+
+            if (rowCount > 0)
+            {
+                DrawSummary(config, rows, awards, centerX, y, s, FontPx);
+                y += refTable * s;
             }
 
             if (busy)
             {
                 // Leaving the room: the room service's text ("Leaving...").
-                UiSkin.Label(new Rect(0f, y, Screen.width, infoHeight), _room.Message, config.EndInfoFontSize, TextAnchor.MiddleCenter,
+                UiSkin.Label(new Rect(0f, y, Screen.width, infoHeight), _room.Message, FontPx(config.EndInfoFontSize), TextAnchor.MiddleCenter,
                     config.EndTextColor);
             }
             else
             {
                 if (isHost)
                 {
-                    if (UiSkin.Button(new Rect(centerX - button.x * 0.5f, y, button.x, button.y), config.RestartButtonText, config.EndButtonFontSize))
+                    if (UiSkin.Button(new Rect(centerX - button.x * 0.5f, y, button.x, button.y), config.RestartButtonText, FontPx(config.EndButtonFontSize)))
                     {
                         outcome.ServerRestart();
                     }
                 }
                 else
                 {
-                    UiSkin.Label(new Rect(0f, y, Screen.width, infoHeight), config.WaitingForHostText, config.EndInfoFontSize,
+                    UiSkin.Label(new Rect(0f, y, Screen.width, infoHeight), config.WaitingForHostText, FontPx(config.EndInfoFontSize),
                         TextAnchor.MiddleCenter, config.EndTextColor);
                 }
                 y += restartHeight + gap;
 
-                if (UiSkin.Button(new Rect(centerX - button.x * 0.5f, y, button.x, button.y), config.BackToMenuButtonText, config.EndButtonFontSize))
+                if (UiSkin.Button(new Rect(centerX - button.x * 0.5f, y, button.x, button.y), config.BackToMenuButtonText, FontPx(config.EndButtonFontSize)))
                 {
                     if (_room != null && _room.State == RoomState.InRoom) _room.LeaveRoom();
                 }
@@ -144,6 +167,68 @@ namespace LastWave.UI
             // A click sponge drawn last: IMGUI gives a click to the first control under it in code order, so the
             // real buttons above win and every other click is swallowed instead of reaching IMGUI below.
             GUI.Button(new Rect(0f, 0f, Screen.width, Screen.height), GUIContent.none, GUIStyle.none);
+        }
+
+        // Story 041: header row, one row per player (name tinted with the player's slot colour) and the award lines under the table.
+        private static void DrawSummary(GameConfig config, IReadOnlyList<PlayerMatchStats> rows, List<string> awards, float centerX, float top,
+            float s, System.Func<int, int> font)
+        {
+            bool repaint = Event.current.type == EventType.Repaint;
+            float width = config.EndTableWidth * s;
+            float x = centerX - width * 0.5f + config.EndTableOffset.x * s;
+            float y = top + config.EndTableOffset.y * s;
+            float rowHeight = config.EndTableRowHeight * s;
+            float nameWidth = Mathf.Min(config.EndTableNameWidth, config.EndTableWidth * 0.6f) * s;
+            float numberWidth = (width - nameWidth) / 5f;
+            float pad = rowHeight * 0.25f;
+            int fontSize = font(config.EndTableFontSize);
+
+            string[] headers = { config.SummaryKillsHeader, config.SummaryDamageHeader, config.SummaryRepairedHeader, config.SummaryRevivesHeader, config.SummaryDownsHeader };
+            DrawRowBackground(repaint, new Rect(x, y, width, rowHeight), config.EndTableHeaderBackColor);
+            UiSkin.Label(new Rect(x + pad, y, nameWidth - pad, rowHeight), config.SummaryPlayerHeader, fontSize, TextAnchor.MiddleLeft,
+                config.EndTableHeaderColor, FontStyle.Bold);
+            for (int c = 0; c < headers.Length; c++)
+            {
+                UiSkin.Label(new Rect(x + nameWidth + numberWidth * c, y, numberWidth, rowHeight), headers[c], fontSize, TextAnchor.MiddleCenter,
+                    config.EndTableHeaderColor, FontStyle.Bold);
+            }
+            y += rowHeight;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                DrawRowBackground(repaint, new Rect(x, y, width, rowHeight), config.EndTableRowBackColor);
+                int slot = config.PlayerSlot(r.ClientId);
+                Color nameColor = config.PlayerColors != null && config.PlayerColors.Length > 0
+                    ? config.PlayerColors[slot % config.PlayerColors.Length] : Color.white;
+                UiSkin.Label(new Rect(x + pad, y, nameWidth - pad, rowHeight), MatchStats.PlayerName(config, r.ClientId), fontSize,
+                    TextAnchor.MiddleLeft, nameColor, FontStyle.Bold);
+                int[] values = { r.Kills, r.Damage, r.Repaired, r.Revives, r.Downs };
+                for (int c = 0; c < values.Length; c++)
+                {
+                    UiSkin.Label(new Rect(x + nameWidth + numberWidth * c, y, numberWidth, rowHeight), values[c].ToString(), fontSize,
+                        TextAnchor.MiddleCenter, config.EndTableNumberColor);
+                }
+                y += rowHeight;
+            }
+
+            if (awards == null || awards.Count == 0) return;
+            y += config.EndSpacing * 0.5f * s;
+            for (int i = 0; i < awards.Count; i++)
+            {
+                UiSkin.Label(new Rect(x, y, width, config.EndAwardLineHeight * s), awards[i], font(config.EndAwardFontSize), TextAnchor.MiddleCenter,
+                    config.EndAwardColor, FontStyle.Bold);
+                y += config.EndAwardLineHeight * s;
+            }
+        }
+
+        private static void DrawRowBackground(bool repaint, Rect rect, Color color)
+        {
+            if (!repaint) return;
+            var previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
         }
     }
 }

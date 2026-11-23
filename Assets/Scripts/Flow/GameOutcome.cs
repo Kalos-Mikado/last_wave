@@ -136,11 +136,9 @@ namespace LastWave.Flow
                 }
             }
 
-            // DEBUG: inert unless --force-outcome is on the command line, and only in the Editor and
-            // Development Builds (off in a release build). Offline (no room) it only shows the screen.
-            var forced = Debug.isDebugBuild
-                ? OutcomeRules.ParseForced(ReadArgument(OutcomeRules.ForceArgument))
-                : GameResult.None;
+            // Test aid: inert unless --force-outcome is on the command line (like the other test arguments).
+            // Offline (no room) it only shows the screen.
+            var forced = OutcomeRules.ParseForced(ReadArgument(OutcomeRules.ForceArgument));
             if (forced != GameResult.None && (!_online || _network.IsServer))
             {
                 StartCoroutine(ForceAfterDelay(forced));

@@ -57,6 +57,8 @@ public class ScreenshotOnArg : MonoBehaviour
         if (int.TryParse(Arg("--character"), out int character) && character >= 1) LastWave.Network.CharacterSelection.DebugHostCharacter = character - 1;
         // Story 039: --fake-downed draws one synthetic downed ally at the far end of the map (this machine only).
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--fake-downed") >= 0) LastWave.UI.DownedAllyArrows.DebugFakeDowned = true;
+        // Story 041: --fake-stats fills the end-screen summary with sample numbers for 4 players (host or offline preview; use with --force-outcome win).
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), LastWave.Flow.MatchStats.FakeStatsArgument) >= 0) LastWave.Flow.MatchStats.DebugFakeStats = true;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

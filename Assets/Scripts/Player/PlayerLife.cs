@@ -225,6 +225,7 @@ namespace LastWave.Player
             if (!IsServer || !IsSpawned) return;
             if (!SetState(PlayerState.Downed)) return;
             _downedRemaining.Value = _config.DownedTimeoutSeconds;
+            LastWave.Flow.MatchStats.ServerAddDown(OwnerClientId); // story 041
             ResetRevive();
         }
 
@@ -322,6 +323,7 @@ namespace LastWave.Player
             // Health first, so nobody ever sees a standing player at 0 health.
             _health.ServerSetHealth(PlayerLifeRules.ReviveHealth(_health.MaxHealth, _config.ReviveHealthFraction));
             if (!SetState(PlayerState.Standing)) return;
+            LastWave.Flow.MatchStats.ServerRevived(OwnerClientId); // story 041
             _downedRemaining.Value = 0f;
             ResetRevive();
         }

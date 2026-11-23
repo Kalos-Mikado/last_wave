@@ -618,6 +618,32 @@ MonoBehaviour:
   EndWinBannerTexture: {fileID: 2800000, guid: c670d8a47cd48394a9fe8c82d6e62d6e, type: 3}
   EndLoseBannerTexture: {fileID: 2800000, guid: 6be3cd4be5be5e64ebcffc87ff1661ac, type: 3}
   EndBannerHeight: 420
+  SummaryPlayerHeader: Player
+  SummaryKillsHeader: Kills
+  SummaryDamageHeader: Damage
+  SummaryRepairedHeader: Repaired
+  SummaryRevivesHeader: Revives
+  SummaryDownsHeader: Downs
+  PlayerNameFormat: Player {0}
+  PlayerNameWithCharacterFormat: Player {0} ({1})
+  AwardLifesaverText: Lifesaver
+  AwardMechanicText: Mechanic
+  AwardHunterText: Hunter
+  AwardLineFormat: '{0}: {1}'
+  AwardMinimumValue: 1
+  EndTableWidth: 920
+  EndTableNameWidth: 320
+  EndTableRowHeight: 36
+  EndTableOffset: {x: 0, y: 0}
+  EndTableFontSize: 22
+  EndAwardFontSize: 24
+  EndAwardLineHeight: 32
+  EndTableHeaderColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  EndTableNumberColor: {r: 1, g: 1, b: 1, a: 1}
+  EndTableHeaderBackColor: {r: 1, g: 1, b: 1, a: 0.18}
+  EndTableRowBackColor: {r: 0, g: 0, b: 0, a: 0.45}
+  EndAwardColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  EndMaxStackFraction: 0.96
   RoomStripPosition: {x: 16, y: 16}
   RoomStripSize: {x: 400, y: 46}
   RoomStripAnchor: {x: 1, y: 0}

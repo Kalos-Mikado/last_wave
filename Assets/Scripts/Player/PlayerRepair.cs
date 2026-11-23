@@ -113,6 +113,7 @@ namespace LastWave.Player
                     {
                         // Revive wins over repair. Story 012: the reviver's revive speed shortens the hold (time counts faster).
                         // Story 037: friends reviving the same player together each add a share of the group's speed.
+                        LastWave.Flow.MatchStats.ServerNoteReviver(friend.OwnerClientId, OwnerClientId); // story 041: credit
                         friend.ServerHoldRevive(Time.deltaTime * (_upgrades != null ? _upgrades.ReviveSpeedMultiplier : 1f) * GroupShare(target));
                         active = true;
                     }
@@ -125,7 +126,9 @@ namespace LastWave.Player
                     else if (target is BaseHealth wall)
                     {
                         // Story 037: players repairing the wall together each add a share of the group's speed.
+                        int wallBefore = wall.Health; // story 041: whole points restored are credited to this player
                         wall.Repair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime * GroupShare(target));
+                        LastWave.Flow.MatchStats.ServerAddRepaired(OwnerClientId, wall.Health - wallBefore);
                         active = wall.NeedsRepair; // same test as IsInteractingOnServer
                     }
                 }

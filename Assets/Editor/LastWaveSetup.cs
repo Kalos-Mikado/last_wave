@@ -1099,6 +1099,7 @@ namespace LastWave.EditorTools
                 // Story 007: the one place that decides win or lose, and the screens it shows (scene objects, no NetworkObject).
                 new GameObject("GameOutcome").AddComponent<GameOutcome>();
                 new GameObject("EndScreen").AddComponent<EndScreen>();
+                new GameObject("MatchStats").AddComponent<MatchStats>(); // story 041: the numbers on the end screen
 
                 // Story 012: the upgrade cards shown during a wave rest (scene object, no NetworkObject).
                 new GameObject("UpgradeCards").AddComponent<UpgradeCards>();
