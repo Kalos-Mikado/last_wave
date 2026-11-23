@@ -41,6 +41,11 @@ MonoBehaviour:
   LevelsPerMap: 10
   MapStrengthStep: 0.5
   LevelCarryGrowth: 0.03
+  GroupHelpMultipliers:
+  - 1
+  - 1.7
+  - 2.3
+  - 2.8
   PlayerCountCountMultipliers:
   - 1
   - 1.6

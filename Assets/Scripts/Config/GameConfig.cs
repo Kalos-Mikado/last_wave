@@ -611,6 +611,26 @@ namespace LastWave.Config
         /// </summary>
         [Min(0f)] public float LevelCarryGrowth = 0.03f;
 
+        // ---- Story 037: helping together (design/game-brief.md Feature 37) ----
+
+        /// <summary>
+        /// Story 037: how much faster a group repairs the wall and revives a friend than one player, by the number of players
+        /// doing the same job at the same time: entry 0 is 1 player (1), entry 1 is 2 players, and so on; more players than
+        /// entries use the last entry. A value of 1.7 for 2 players means the pair is 1.7 times as fast as one player (each
+        /// does 0.85 of a full effort). Empty = every helper adds a full effort.
+        /// </summary>
+        public float[] GroupHelpMultipliers = { 1f, 1.7f, 2.3f, 2.8f };
+
+        /// <summary>Story 037: the multiplier on one player's repair or revive speed when <paramref name="helpers"/> players do the same job together: the group multiplier divided by the number of helpers (1 for one helper).</summary>
+        /// <param name="helpers">Players doing the same job at once (this player included).</param>
+        public float GroupHelpShare(int helpers)
+        {
+            if (helpers <= 1) return 1f;
+            if (GroupHelpMultipliers == null || GroupHelpMultipliers.Length == 0) return 1f;
+            float group = Mathf.Max(0f, GroupHelpMultipliers[Mathf.Clamp(helpers - 1, 0, GroupHelpMultipliers.Length - 1)]);
+            return group / helpers;
+        }
+
         // ---- Story 036: difficulty follows the number of players (design/game-brief.md Feature 36) ----
 
         /// <summary>

@@ -25,6 +25,12 @@ namespace LastWave.Player
     [DefaultExecutionOrder(-50)] // before PlayerMovement, PlayerShooting and PlayerLife read the state this frame
     public sealed class PlayerRepair : NetworkBehaviour
     {
+        private static readonly System.Collections.Generic.List<PlayerRepair> AllRepairers = new System.Collections.Generic.List<PlayerRepair>();
+
+        // Domain reload is off in the editor: statics survive Stop/Play.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => AllRepairers.Clear();
+
         private BaseHealth _base;
         private PlayerLife _life;
         private PlayerUpgrades _upgrades;
@@ -67,11 +73,13 @@ namespace LastWave.Player
             _upgrades = GetComponent<PlayerUpgrades>();
             _requested = false;
             IsInteractingLocal = false;
+            if (!AllRepairers.Contains(this)) AllRepairers.Add(this);
         }
 
         /// <summary>Clears the interact state.</summary>
         public override void OnNetworkDespawn()
         {
+            AllRepairers.Remove(this);
             _requested = false;
             IsInteractingLocal = false;
         }
@@ -100,23 +108,25 @@ namespace LastWave.Player
                 bool active = false;
                 if (_requested && IsStandingOrUnknown())
                 {
-                    var target = FindReviveTarget();
-                    if (target != null)
+                    var target = ResolveTarget();
+                    if (target is PlayerLife friend)
                     {
                         // Revive wins over repair. Story 012: the reviver's revive speed shortens the hold (time counts faster).
-                        target.ServerHoldRevive(Time.deltaTime * (_upgrades != null ? _upgrades.ReviveSpeedMultiplier : 1f));
+                        // Story 037: friends reviving the same player together each add a share of the group's speed.
+                        friend.ServerHoldRevive(Time.deltaTime * (_upgrades != null ? _upgrades.ReviveSpeedMultiplier : 1f) * GroupShare(target));
                         active = true;
                     }
-                    else if (FindRepairableDefence() is Defence defence && (!WallRepairable() || defence.DistanceTo(transform.position) <= _base.DistanceTo(transform.position)))
+                    else if (target is Defence defence)
                     {
                         // Story 049: the nearest damaged slot defence in range (a damaged wall further away does not take E from it).
                         defence.ServerRepair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime);
                         active = true;
                     }
-                    else if (_base != null && InRange())
+                    else if (target is BaseHealth wall)
                     {
-                        _base.Repair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime);
-                        active = _base.NeedsRepair; // same test as IsInteractingOnServer
+                        // Story 037: players repairing the wall together each add a share of the group's speed.
+                        wall.Repair(_upgrades != null ? _upgrades.RepairPerSecond : GameConfig.Instance.RepairPerSecond, Time.deltaTime * GroupShare(target));
+                        active = wall.NeedsRepair; // same test as IsInteractingOnServer
                     }
                 }
                 if (_interactingSynced.Value != active) _interactingSynced.Value = active; // story 013
@@ -133,6 +143,31 @@ namespace LastWave.Player
 
             IsInteractingLocal = interacting;
             SetInteractingRpc(interacting);
+        }
+
+        // What this player's E acts on right now, on this machine's copy of the positions: a downed friend (revive wins), else the
+        // nearest damaged slot defence (unless a damaged wall is nearer), else the wall in range, else nothing.
+        private object ResolveTarget()
+        {
+            var friend = FindReviveTarget();
+            if (friend != null) return friend;
+            if (FindRepairableDefence() is Defence defence && (!WallRepairable() || defence.DistanceTo(transform.position) <= _base.DistanceTo(transform.position))) return defence;
+            if (_base != null && InRange()) return _base;
+            return null;
+        }
+
+        // Story 037, server: this player's share of the group's speed on <target>: the players holding E on the same target
+        // right now (this one included) are counted and GameConfig.GroupHelpShare turns that into a multiplier.
+        private float GroupShare(object target)
+        {
+            int helpers = 0;
+            for (int i = 0; i < AllRepairers.Count; i++)
+            {
+                var other = AllRepairers[i];
+                if (other == null || !other.IsSpawned || !other._requested || !other.IsStandingOrUnknown()) continue;
+                if (ReferenceEquals(other.ResolveTarget(), target)) helpers++;
+            }
+            return GameConfig.Instance.GroupHelpShare(Mathf.Max(1, helpers));
         }
 
         private bool IsStandingOrUnknown()

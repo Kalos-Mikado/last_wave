@@ -111,7 +111,8 @@ namespace LastWave.Player
     /// the timeout check in the same frame, so a revive that finishes on the last frame wins.
     /// </para>
     /// <para>
-    /// Only one reviver counts per frame: several friends holding E do not revive faster (guessed).
+    /// Story 037: several friends can revive the same player together; each adds time to the same bar and
+    /// <see cref="PlayerRepair"/> scales it so the group's speed follows <see cref="GameConfig.GroupHelpMultiplier"/>.
     /// If the wave ends while a player is Downed, they stay Downed until revived or dead.
     /// </para>
     /// </summary>
@@ -236,7 +237,7 @@ namespace LastWave.Player
         /// <param name="deltaSeconds">Frame time in seconds.</param>
         public void ServerHoldRevive(float deltaSeconds)
         {
-            if (!IsServer || !IsSpawned || State != PlayerState.Downed || _reviveTouched) return;
+            if (!IsServer || !IsSpawned || State != PlayerState.Downed) return;
             if (GameOutcome.IsOver) return; // story 007: no reviving after the game ended
             _reviveTouched = true;
             _reviveSeconds += Mathf.Max(0f, deltaSeconds);
