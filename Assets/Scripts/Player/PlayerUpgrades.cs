@@ -231,6 +231,7 @@ namespace LastWave.Player
                 {
                     _waves.OnWaveCleared += HandleWaveCleared;
                     _waves.OnWaveStarted += HandleWaveStarted;
+                    _waves.OnMapChangeStarted += ServerCloseOffer;
                 }
             }
 
@@ -243,16 +244,16 @@ namespace LastWave.Player
             if (_waves == null) return;
             _waves.OnWaveCleared -= HandleWaveCleared;
             _waves.OnWaveStarted -= HandleWaveStarted;
+            _waves.OnMapChangeStarted -= ServerCloseOffer;
             _waves = null;
         }
 
-        // Server: a rest starts, unless this is the last wave, the game is over, or the wave's boss ends the game.
+        // Server: a rest starts, unless this is the last level of the run or the game is over. Story 050: the bosses of maps 1 and 2 get
+        // a rest and cards too (the offer closes when the map-change pause starts, or when the next level does).
         private void HandleWaveCleared(int wave)
         {
             if (!IsServer || !IsSpawned || GameOutcome.IsOver) return;
-            if (wave >= Config.Waves.Length) return;
-            var boss = WavePlanner.FindBoss(Config.Bosses, wave);
-            if (boss != null && boss.Kind == EnemyKind.Boss) return; // the win comes right after this event: no rest
+            if (wave >= Config.TotalLevels) return;
 
             _serverOfferCount = UpgradeRules.Deal(Config.Upgrades, Config.UpgradeChoicesPerRest, _serverOffer, _scratch);
             if (_serverOfferCount == 0) return;

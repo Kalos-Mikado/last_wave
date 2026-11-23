@@ -62,8 +62,6 @@ namespace LastWave.UI
         private const int GuiDepth = -1000;
 
         private RoomService _room;
-        private string _unlockText, _unlockFormat; // story 027: the unlock line, rebuilt only when the map or config text changes
-        private int _unlockFor = -1;
 
         private void OnGUI()
         {
@@ -97,11 +95,6 @@ namespace LastWave.UI
             float gap = config.EndSpacing * s;
             float causeLine = config.EndCauseFontSize * 1.5f * s;
             float causeHeight = win ? 0f : causeLine + gap;
-            // Story 027: "Map N unlocked" under the banner when this win opened a map (host machine only).
-            int unlocked = win ? Progress.PlayerProgress.NewlyUnlockedMap : -1;
-            bool showUnlock = unlocked >= 0 && config.Maps != null && unlocked < config.Maps.Length;
-            float unlockLine = config.EndUnlockFontSize * 1.5f * s;
-            if (showUnlock) causeHeight += unlockLine + gap;
             float infoHeight = config.EndInfoFontSize * 1.6f * s;
             Vector2 button = config.EndButtonSize * s;
             float restartHeight = isHost ? button.y : infoHeight;
@@ -111,20 +104,6 @@ namespace LastWave.UI
 
             if (repaint) GUI.DrawTexture(new Rect(centerX - bannerWidth * 0.5f, y, bannerWidth, bannerHeight), banner, ScaleMode.ScaleToFit);
             y += bannerHeight + gap;
-
-            if (showUnlock)
-            {
-                if (_unlockText == null || _unlockFor != unlocked || !ReferenceEquals(_unlockFormat, config.EndUnlockFormat))
-                {
-                    _unlockFor = unlocked;
-                    _unlockFormat = config.EndUnlockFormat;
-                    try { _unlockText = string.Format(_unlockFormat, unlocked + 1, config.Maps[unlocked].DisplayName); }
-                    catch (System.FormatException) { _unlockText = _unlockFormat; }
-                }
-                UiSkin.Label(new Rect(0f, y, Screen.width, unlockLine), _unlockText, config.EndUnlockFontSize, TextAnchor.MiddleCenter,
-                    config.EndUnlockColor, FontStyle.Bold);
-                y += unlockLine + gap;
-            }
 
             if (!win)
             {

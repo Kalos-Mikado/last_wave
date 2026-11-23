@@ -338,11 +338,27 @@ namespace LastWave.Player
         {
             if (!IsServer || !IsSpawned || State != PlayerState.Dead) return;
             if (GameOutcome.IsOver) return; // story 007: nobody respawns after the game ended
-            if (wave >= _config.Waves.Length) return; // all waves cleared: nothing respawns
+            if (wave >= _config.TotalLevels) return; // last level of the run cleared: nothing respawns
 
             _health.ServerSetHealth(PlayerLifeRules.RespawnHealth(_health.MaxHealth, _config.RespawnHealthFraction));
             if (!SetState(PlayerState.Standing)) return;
             RespawnRpc(RespawnPosition());
+        }
+
+        /// <summary>
+        /// Server only (story 050): a map change. A dead or downed player gets up at full health (a dead one at the respawn point);
+        /// a standing player is healed to full. Ignored on a client and while the game is over.
+        /// </summary>
+        public void ServerReviveForMapChange()
+        {
+            if (!IsServer || !IsSpawned || GameOutcome.IsOver) return;
+            var previous = State;
+            _health.ServerSetHealth(_health.MaxHealth); // health first, so nobody ever sees a standing player at 0 health
+            if (previous == PlayerState.Standing) return;
+            if (!SetState(PlayerState.Standing)) return;
+            _downedRemaining.Value = 0f;
+            ResetRevive();
+            if (previous == PlayerState.Dead) RespawnRpc(RespawnPosition());
         }
 
         /// <summary>

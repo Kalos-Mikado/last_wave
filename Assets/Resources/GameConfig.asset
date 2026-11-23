@@ -38,6 +38,16 @@ MonoBehaviour:
   DebugDamageKey: 25
   FirstWaveDelaySeconds: 20
   WaveRestSeconds: 15
+  LevelsPerMap: 10
+  MapStrengthStep: 0.5
+  LevelCarryGrowth: 0.03
+  MapChangeSeconds: 5
+  MapChangeHoldSeconds: 2
+  WallHealOnMapChange: 0.5
+  MapChangeFormat: 'Map {0}: {1}'
+  MapChangeFontSize: 64
+  MapChangeColor: {r: 1, g: 0.82, b: 0.25, a: 1}
+  LevelLabelFormat: Level {0} / {1}
   MapHalfExtents: {x: 10, y: 4.2}
   MapScreenWidth: 21.333
   MapWidthMultiplier: 2.5
@@ -415,7 +425,7 @@ MonoBehaviour:
     ArtFolder: Map2
     BackgroundName: map2
     Background: {fileID: 2800000, guid: fc7fa0e2cd8b9794aab37d0e5c1ace9b, type: 3}
-    MiddleTile: {fileID: 0}
+    MiddleTile: {fileID: 2800000, guid: 558baa0c8d7e61742a7210ac0f9a713a, type: 3}
     WidthMultiplier: 0
     BaseIntact: {fileID: 2800000, guid: cf1bb68cfc6a2754b88be2f04b8f367f, type: 3}
     BaseDamaged: {fileID: 2800000, guid: 023f41d9f2434034ca0c58c7ee183c51, type: 3}
@@ -453,7 +463,7 @@ MonoBehaviour:
     ArtFolder: Map3
     BackgroundName: map3
     Background: {fileID: 2800000, guid: 80ecadc0a2b1d544481f52001f6d2526, type: 3}
-    MiddleTile: {fileID: 0}
+    MiddleTile: {fileID: 2800000, guid: fc0ba2d1158c2d44394a06a797ab0a3b, type: 3}
     WidthMultiplier: 0
     BaseIntact: {fileID: 2800000, guid: 253846b0a24121c4483c7c24e8f01ee1, type: 3}
     BaseDamaged: {fileID: 2800000, guid: fdbdce3962a349a409fbe1053ecd71e1, type: 3}
@@ -674,27 +684,17 @@ MonoBehaviour:
   OnlineCleanupText: Cleaning up the last online attempt... Try again in a moment.
   OnlineTimeoutSeconds: 15
   FreePlayPanelWidth: 880
-  FreePlayMapTitleText: Choose a map
   FreePlayDifficultyTitleText: Choose a difficulty
-  FreePlayLockedFormat: '{0}
-
-    Locked'
   FreePlayChoiceFontSize: 24
-  FreePlayLockedTint: {r: 0.85, g: 0.85, b: 0.85, a: 1}
   FreePlaySelectedColor: {r: 1, g: 0.82, b: 0.25, a: 1}
   FreePlaySelectedThickness: 5
   FreePlayChoiceGap: 14
   FreePlayCreateRoomText: Create room
   FreePlayJoinRoomText: Join room
   JoinCodeLabelText: 'Room code:'
-  JoinHostChoosesText: The host chooses the map and difficulty.
+  JoinHostChoosesText: The host chooses the difficulty.
   JoinButtonText: Join
-  LobbyMatchFormat: 'Map: {0}
-
-    Difficulty: {1}'
-  EndUnlockFormat: 'Map {0} unlocked: {1}'
-  EndUnlockFontSize: 34
-  EndUnlockColor: {r: 1, g: 0.82, b: 0.25, a: 1}
+  LobbyMatchFormat: 'Difficulty: {0}'
   HowToPlayPanelWidth: 720
   HowToPlayTitleText: How to Play
   HowToPlayLines:
@@ -704,7 +704,7 @@ MonoBehaviour:
   - 'Hold E near the base: repair it'
   - 'Hold E near a downed friend: revive them'
   - 'ESC: pause'
-  - 'Goal: survive all {0} waves and defeat any boss'
+  - 'Goal: survive all {0} levels and defeat the final boss'
   HowToPlayTitleFontSize: 38
   HowToPlayFontSize: 28
   UiButtonArtScale: 0.3

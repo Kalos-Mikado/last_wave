@@ -192,7 +192,7 @@ namespace LastWave.Player
         {
             if (!IsServer || !IsSpawned || !_config.FullHealOnWaveCleared) return;
             if (!IsStanding || GameOutcome.IsOver) return;
-            if (wave >= _config.Waves.Length) return; // last wave: no rest follows, the game is ending
+            if (wave >= _config.TotalLevels) return; // last level of the run: no rest follows, the game is ending
             ServerSetHealth(MaxHealth);
             ResetRegen();
         }

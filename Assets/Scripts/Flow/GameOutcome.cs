@@ -14,7 +14,7 @@ namespace LastWave.Flow
     {
         /// <summary>Not over.</summary>
         None = 0,
-        /// <summary>The team won: the boss of the last wave died (or, with no such boss, the last wave was cleared).</summary>
+        /// <summary>The team won: the boss of the last level of the run died (or, with no such boss, that level was cleared).</summary>
         Win = 1,
         /// <summary>The base reached 0 health.</summary>
         LoseBase = 2,
@@ -69,8 +69,8 @@ namespace LastWave.Flow
     /// this story's files): players can still walk around behind the end screen.
     /// </para>
     /// <para>
-    /// Restart (<see cref="ServerRestart"/>, host only) resets in place WITHOUT reloading the scene: waves back to
-    /// before wave 1 with the first-wave delay, base at full health, all enemies gone, every player standing at
+    /// Restart (<see cref="ServerRestart"/>, host only) resets in place WITHOUT reloading the scene: the run back to
+    /// level 1 on map 1 with the first-wave delay, base at full health, all enemies gone, every player standing at
     /// full health at the start position. Everyone stays in the same room and the same scene.
     /// </para>
     /// </summary>
@@ -235,12 +235,6 @@ namespace LastWave.Flow
         {
             if (_result == result) return;
             _result = result;
-            // Story 027: only the host machine saves progress (a joining client's machine never unlocks from a win it did
-            // not host). A win opens the next map.
-            // Every other result clears the line, so an unlock from an earlier game never shows again.
-            if (result == GameResult.Win && _online && _network != null && _network.IsServer)
-                Progress.PlayerProgress.RecordMapWin(Network.MatchSetup.Resolve(_config ?? GameConfig.Instance).Map);
-            else Progress.PlayerProgress.ClearNewlyUnlocked();
             // Everyone re-arms the "everyone is dead" check on a restart (its flag would block the next game).
             if (result == GameResult.None && _defeat != null) _defeat.ResetLocal();
             OnOutcomeChanged?.Invoke(result);

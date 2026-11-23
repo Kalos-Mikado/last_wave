@@ -61,30 +61,21 @@ namespace LastWave.Enemies
         }
 
         /// <summary>
-        /// Story 026: the number of waves of a set without building it: the map's Free Play rows (the config's <see cref="GameConfig.Waves"/> when the map has none). No allocation.
-        /// </summary>
-        /// <param name="config">The game config.</param>
-        /// <param name="map">The chosen map.</param>
-        public static int WaveCount(GameConfig config, MapDefinition map)
-        {
-            if (map != null && map.FreePlayWaves != null && map.FreePlayWaves.Length > 0) return map.FreePlayWaves.Length;
-            return config.Waves.Length;
-        }
-
-        /// <summary>
-        /// Story 026: the waves and bosses a match runs, with the difficulty applied. Free Play
-        /// uses the map's <see cref="MapDefinition.FreePlayWaves"/> and <see cref="MapDefinition.FreePlayBosses"/>, or the
+        /// Story 026, story 050: the waves and bosses of ONE map of the run, with the difficulty and the map's strength applied. The map
+        /// uses its <see cref="MapDefinition.FreePlayWaves"/> and <see cref="MapDefinition.FreePlayBosses"/>, or the
         /// config's <see cref="GameConfig.Waves"/> and <see cref="GameConfig.Bosses"/> when the map has no rows of its own.
         /// Counts, health, speed and spawn intervals are multiplied (counts and health rounded, never below 1); bosses
-        /// get the health and speed multipliers. All multipliers 1 (Medium) returns the rows' values unchanged. Allocates new
+        /// get the health and speed multipliers. Story 050: <paramref name="strength"/> also multiplies counts (specials too), health and boss health.
+        /// All multipliers 1 (Medium, strength 1) returns the rows' values unchanged. Allocates new
         /// rows (the config is never modified): call once per run, not per frame.
         /// </summary>
         /// <param name="config">The game config.</param>
         /// <param name="map">The chosen map.</param>
         /// <param name="difficulty">The chosen difficulty.</param>
+        /// <param name="strength">Extra multiplier on counts and health (<see cref="GameConfig.MapStrength"/> of the map).</param>
         /// <param name="bosses">The bosses of the set, scaled.</param>
         public static WaveDefinition[] BuildWaves(GameConfig config, MapDefinition map,
-            DifficultyDefinition difficulty, out BossDefinition[] bosses)
+            DifficultyDefinition difficulty, float strength, out BossDefinition[] bosses)
         {
             WaveDefinition[] source;
             BossDefinition[] sourceBosses;
@@ -105,12 +96,12 @@ namespace LastWave.Enemies
                 var w = source[i];
                 waves[i] = new WaveDefinition
                 {
-                    Count = Mathf.Max(1, Mathf.RoundToInt(w.Count * difficulty.CountMultiplier)),
+                    Count = Mathf.Max(1, Mathf.RoundToInt(w.Count * difficulty.CountMultiplier * strength)),
                     Speed = w.Speed * difficulty.SpeedMultiplier,
-                    Health = Mathf.Max(1, Mathf.RoundToInt(w.Health * difficulty.HealthMultiplier)),
+                    Health = Mathf.Max(1, Mathf.RoundToInt(w.Health * difficulty.HealthMultiplier * strength)),
                     Edges = w.Edges,
                     SpawnInterval = w.SpawnInterval * difficulty.SpawnIntervalMultiplier,
-                    Specials = ScaleSpecials(w.Specials, difficulty.CountMultiplier),
+                    Specials = ScaleSpecials(w.Specials, difficulty.CountMultiplier * strength),
                 };
             }
 
@@ -123,12 +114,81 @@ namespace LastWave.Enemies
                 bosses[i] = new BossDefinition
                 {
                     Wave = b.Wave, Kind = b.Kind, Size = b.Size,
-                    Health = Mathf.Max(1, Mathf.RoundToInt(b.Health * difficulty.HealthMultiplier)),
+                    Health = Mathf.Max(1, Mathf.RoundToInt(b.Health * difficulty.HealthMultiplier * strength)),
                     Speed = b.Speed * difficulty.SpeedMultiplier,
                     PlayerDamage = b.PlayerDamage, BaseDamage = b.BaseDamage, Edge = b.Edge,
                 };
             }
             return waves;
+        }
+
+        /// <summary>
+        /// Story 050: makes difficulty climb across maps. Returns a copy of <paramref name="levels"/> (row 0 is level 1) where every
+        /// level after <paramref name="levelsPerMap"/> has its count, health and count of each special kind raised to at least the
+        /// previous level's times (1 + <paramref name="growth"/>). Levels of the first map, and rows already higher, are kept as
+        /// they are; an unchanged row is the same object. The growth is carried as a float, so small numbers still rise.
+        /// </summary>
+        /// <param name="levels">One row per level of the run, in order.</param>
+        /// <param name="levelsPerMap">Levels on the first map (left as written).</param>
+        /// <param name="growth">Minimum rise per level after the first map (0.03 = 3%).</param>
+        public static WaveDefinition[] CarryAcrossMaps(IReadOnlyList<WaveDefinition> levels, int levelsPerMap, float growth)
+        {
+            var result = new WaveDefinition[levels.Count];
+            float count = 0f, health = 0f;
+            var specials = new Dictionary<EnemyKind, float>();
+            float rise = 1f + Mathf.Max(0f, growth);
+            for (int i = 0; i < levels.Count; i++)
+            {
+                var w = levels[i];
+                if (i >= levelsPerMap)
+                {
+                    count *= rise;
+                    health *= rise;
+                    var kinds = new List<EnemyKind>(specials.Keys);
+                    foreach (var kind in kinds) specials[kind] *= rise;
+
+                    var merged = new List<SpecialSpawn>();
+                    var seen = new HashSet<EnemyKind>();
+                    bool raised = false;
+                    if (w.Specials != null)
+                    {
+                        foreach (var s in w.Specials)
+                        {
+                            int floor = specials.TryGetValue(s.Kind, out var f) ? Mathf.RoundToInt(f) : 0;
+                            if (floor > s.Count) raised = true;
+                            merged.Add(new SpecialSpawn { Kind = s.Kind, Count = Mathf.Max(s.Count, floor) });
+                            seen.Add(s.Kind);
+                        }
+                    }
+                    foreach (var pair in specials)
+                    {
+                        int floor = Mathf.RoundToInt(pair.Value);
+                        if (seen.Contains(pair.Key) || floor <= 0) continue;
+                        merged.Add(new SpecialSpawn { Kind = pair.Key, Count = floor });
+                        raised = true;
+                    }
+                    int c = Mathf.RoundToInt(count), h = Mathf.RoundToInt(health);
+                    if (raised || c > w.Count || h > w.Health)
+                    {
+                        w = new WaveDefinition
+                        {
+                            Count = Mathf.Max(w.Count, c), Speed = w.Speed, Health = Mathf.Max(w.Health, h),
+                            Edges = w.Edges, SpawnInterval = w.SpawnInterval, Specials = merged.ToArray(),
+                        };
+                    }
+                }
+                count = Mathf.Max(count, w.Count);
+                health = Mathf.Max(health, w.Health);
+                if (w.Specials != null)
+                {
+                    foreach (var s in w.Specials)
+                    {
+                        specials[s.Kind] = Mathf.Max(specials.TryGetValue(s.Kind, out var f) ? f : 0f, s.Count);
+                    }
+                }
+                result[i] = w;
+            }
+            return result;
         }
 
         // Story 031: the special entries with their counts multiplied like the normal count (rounded, an entry with a count
@@ -182,19 +242,22 @@ namespace LastWave.Enemies
     }
 
     /// <summary>
-    /// Runs the enemy waves of the chosen match in the Game scene (story 026: the chosen
-    /// map's Free Play set, with the difficulty applied; built by <see cref="WavePlanner.BuildWaves"/> from
-    /// <see cref="MatchSetup"/> each time the runner starts, so Restart replays the same match). Scene object, not a NetworkObject: the server (host)
-    /// spawns every enemy and decides when waves start and end; clients never spawn. The current wave
-    /// number reaches every machine through a Netcode named message (sent on every change, and on request
+    /// Runs the enemy levels of the run in the Game scene (story 050: one run of <see cref="GameConfig.TotalLevels"/> levels, one wave
+    /// each; level L is on map (L - 1) / <see cref="GameConfig.LevelsPerMap"/> and uses that map's table row (L - 1) % LevelsPerMap, built by
+    /// <see cref="WavePlanner.BuildWaves"/> per map from <see cref="MatchSetup"/>'s difficulty each time the runner starts, so Restart
+    /// replays the run from level 1). After the boss of a map (except the last) there is the usual rest, then the map-change pause: the next map's
+    /// name is shown on every machine, the map switches (<see cref="MatchSetup.ServerSetMap"/>), the wall heals, fallen players get up.
+    /// Scene object, not a NetworkObject: the server (host)
+    /// spawns every enemy and decides when levels start and end; clients never spawn. The current level
+    /// number and the map-change message reach every machine through a Netcode named message (sent on every change, and on request
     /// when a client's scene finishes loading, so a late joiner is caught up).
-    /// Wave 1 starts after <see cref="GameConfig.FirstWaveDelaySeconds"/>; waves are separated by
+    /// Level 1 starts after <see cref="GameConfig.FirstWaveDelaySeconds"/>; levels are separated by
     /// <see cref="GameConfig.WaveRestSeconds"/>. All numbers come from <see cref="GameConfig"/>.
     /// </summary>
     /// <example>
     /// <code>
     /// var waves = FindFirstObjectByType&lt;WaveManager&gt;();
-    /// waves.OnAllWavesCleared += () => Debug.Log("win");   // server only
+    /// waves.OnAllWavesCleared += () => Debug.Log("win");   // server only: the last level's boss died
     /// </code>
     /// </example>
     public sealed class WaveManager : MonoBehaviour
@@ -215,8 +278,8 @@ namespace LastWave.Enemies
         /// </summary>
         public static int DebugSwarmCount;
 
-        /// <summary>Test aid (story 034, <c>--start-wave</c>): the 1-based wave the runner starts at; 0 or 1 is a normal start.</summary>
-        public static int DebugStartWave;
+        /// <summary>Test aid (story 034, story 050, <c>--start-level</c>): the 1-based level the first run starts at (the map follows); 0 or 1 is a normal start. A Restart always starts at level 1.</summary>
+        public static int DebugStartLevel;
 
         /// <summary>Test aid (story 031, <c>--spawn kind[:count]</c>): a special kind that makes the first wave of the run consist of only that kind. Normal = off.</summary>
         public static EnemyKind DebugSpawnKind;
@@ -228,7 +291,7 @@ namespace LastWave.Enemies
         private static void ResetStatics()
         {
             DebugSwarmCount = 0; // domain reload is off in the editor
-            DebugStartWave = 0;
+            DebugStartLevel = 0;
             DebugSpawnKind = EnemyKind.Normal;
             DebugSpawnCount = 0;
         }
@@ -236,37 +299,46 @@ namespace LastWave.Enemies
         private readonly List<Enemy> _alive = new List<Enemy>();
         private GameConfig _config;
         private NetworkManager _network;
-        private int _wave;   // 0 until wave 1 starts; on every machine
+        private int _wave;   // the current level; 0 until level 1 starts; on every machine
         private int _total;
         private bool _allCleared;
-        private WaveDefinition[] _waves;     // server: the current run's waves (difficulty applied)
-        private BossDefinition[] _bosses;    // server: the current run's bosses
+        private int _announceMap = -1;       // every machine: the map whose name is on screen (map-change message); -1 = none
+        private WaveDefinition[][] _mapWaves;   // server: per map, the current run's waves (difficulty and strength applied)
+        private BossDefinition[][] _mapBosses;  // server: per map, the current run's bosses
+        private WaveDefinition[] _levelWaves;   // server: per level (row 0 = level 1), the map's row with the climb across maps applied
+        private string _labelText, _labelFormat;   // the wave plate text, rebuilt only when it changes
+        private int _labelWave = -1, _labelTotal = -1;
+        private string _announceText, _announceFormat;
+        private int _announceFor = -1;
 
-        /// <summary>Server only: a wave began (1-based wave number).</summary>
+        /// <summary>Server only (story 050): the map-change pause began (the next map's name is about to be shown); open upgrade offers close here.</summary>
+        public event Action OnMapChangeStarted;
+
+        /// <summary>Server only: a level began (1-based level number).</summary>
         public event Action<int> OnWaveStarted;
 
-        /// <summary>Server only: every enemy of a wave is dead (1-based wave number).</summary>
+        /// <summary>Server only: every enemy of a level is dead (1-based level number).</summary>
         public event Action<int> OnWaveCleared;
 
         /// <summary>
         /// Server only: the team has won. Raised when the game-ending boss (<see cref="EnemyKind.Boss"/>) is dead
-        /// (its escorts are despawned first, and <see cref="OnWaveCleared"/> fires for that wave), or, when the
-        /// config has no such boss, when the last wave's enemies are all dead. Every machine learns it through
+        /// (its escorts are despawned first, and <see cref="OnWaveCleared"/> fires for that level) on the LAST level of the run, or,
+        /// when that level has no such boss, when its enemies are all dead. Every machine learns it through
         /// the state message ("All waves cleared"), but the EVENT itself is raised on the server only (story 007:
         /// <c>GameOutcome</c> listens here and tells the clients).
         /// </summary>
         public event Action OnAllWavesCleared;
 
-        /// <summary>Current wave, 1-based; 0 before wave 1. Same value on every machine (clients: via message).</summary>
+        /// <summary>Current level, 1-based; 0 before level 1. Same value on every machine (clients: via message).</summary>
         public int CurrentWave => _wave;
 
-        /// <summary>Story 026: number of waves of the chosen map's Free Play set (10 for the default). Same on every machine once the state message arrived.</summary>
+        /// <summary>Story 050: levels in the run (<see cref="GameConfig.TotalLevels"/>, 30 by default).</summary>
         public int TotalWaves => _total;
 
         private void Start()
         {
             _config = GameConfig.Instance;
-            _total = WavePlanner.WaveCount(_config, MatchSetup.CurrentMap(_config));
+            _total = _config.TotalLevels;
 
             if (_baseMarker != null)
             {
@@ -287,7 +359,7 @@ namespace LastWave.Enemies
                 // The host receives its own broadcasts through loopback, so it registers the state handler too.
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(StateMessage, HandleState);
                 _network.CustomMessagingManager.RegisterNamedMessageHandler(StateRequestMessage, HandleStateRequest);
-                StartCoroutine(RunWaves());
+                StartCoroutine(RunWaves(DebugStartLevel));
             }
             else
             {
@@ -308,36 +380,54 @@ namespace LastWave.Enemies
             if (_network.IsServer) messaging.UnregisterNamedMessageHandler(StateRequestMessage);
         }
 
-        // Server: the chosen match's waves and bosses, read from MatchSetup when a run starts (start and Restart).
+        // Server: every map's waves and bosses with the session's difficulty, built when a run starts (start and Restart).
         private void BuildPlan()
         {
-            var map = MatchSetup.CurrentMap(_config);
-            _waves = WavePlanner.BuildWaves(_config, map, MatchSetup.CurrentDifficulty(_config), out _bosses);
-            _total = _waves.Length;
-            Debug.Log($"WaveManager: {map.DisplayName}, " +
-                      $"difficulty {MatchSetup.CurrentDifficulty(_config).DisplayName}: {_total} waves.");
+            var difficulty = MatchSetup.CurrentDifficulty(_config);
+            int maps = Mathf.Max(1, _config.Maps != null ? _config.Maps.Length : 1);
+            _mapWaves = new WaveDefinition[maps][];
+            _mapBosses = new BossDefinition[maps][];
+            for (int i = 0; i < maps; i++)
+            {
+                var map = _config.Maps != null && i < _config.Maps.Length ? _config.Maps[i] : null;
+                _mapWaves[i] = WavePlanner.BuildWaves(_config, map, difficulty, _config.MapStrength(i), out _mapBosses[i]);
+            }
+            _total = _config.TotalLevels;
+            var levels = new WaveDefinition[_total];
+            for (int level = 1; level <= _total; level++)
+            {
+                var rows = _mapWaves[_config.MapIndexForLevel(level)];
+                levels[level - 1] = rows[Mathf.Min((level - 1) % _config.LevelsPerMap, rows.Length - 1)];
+            }
+            _levelWaves = WavePlanner.CarryAcrossMaps(levels, _config.LevelsPerMap, _config.LevelCarryGrowth);
+            Debug.Log($"WaveManager: difficulty {difficulty.DisplayName}: {_total} levels on {maps} maps.");
         }
 
-        private IEnumerator RunWaves()
+        private IEnumerator RunWaves(int startLevel)
         {
             BuildPlan();
+            startLevel = Mathf.Clamp(startLevel, 1, _total);
+            if (MatchSetup.Instance != null) MatchSetup.Instance.ServerSetMap(_config.MapIndexForLevel(startLevel));
             BroadcastState(); // the total may differ from what clients guessed
             yield return new WaitForSeconds(_config.FirstWaveDelaySeconds);
 
-            for (int wave = Mathf.Clamp(DebugStartWave, 1, _total); wave <= _total; wave++)
+            for (int level = startLevel; level <= _total; level++)
             {
-                _wave = wave;
+                _wave = level;
                 BroadcastState();
-                OnWaveStarted?.Invoke(wave);
+                OnWaveStarted?.Invoke(level);
 
-                var definition = WavePlanner.GetWave(_waves, wave);
+                int map = _config.MapIndexForLevel(level);
+                var rows = _mapWaves[map];
+                int row = Mathf.Min((level - 1) % _config.LevelsPerMap, rows.Length - 1); // 0-based row of the map's table
+                var definition = WavePlanner.GetWave(_levelWaves, level); // the map's row, raised so it never drops below the level before
                 if (DebugSwarmCount > 0)
                 {
                     definition = new WaveDefinition { Count = DebugSwarmCount, Speed = definition.Speed, Health = definition.Health,
                         Edges = definition.Edges, SpawnInterval = 0.1f, Specials = definition.Specials };
                 }
-                // Test aid (--spawn): the first wave of this run is only the chosen special kind.
-                if (DebugSpawnKind.IsSpecial() && wave == Mathf.Clamp(DebugStartWave, 1, _total))
+                // Test aid (--spawn): the first level of this run is only the chosen special kind.
+                if (DebugSpawnKind.IsSpecial() && level == startLevel)
                 {
                     definition = new WaveDefinition { Count = 0, Speed = definition.Speed, Health = definition.Health,
                         Edges = definition.Edges, SpawnInterval = 0.5f,
@@ -345,41 +435,65 @@ namespace LastWave.Enemies
                 }
                 var order = BuildSpawnOrder(definition);
 
-                // Story 006: the wave's boss (if any) comes first, then the table's enemies follow as its escorts.
-                var boss = WavePlanner.FindBoss(_bosses, wave);
-                bool bossEndsGame = boss != null && boss.Kind == EnemyKind.Boss;
+                // Story 006: the level's boss (if any, from its map's table) comes first, then the table's enemies follow as its escorts.
+                var boss = WavePlanner.FindBoss(_mapBosses[map], row + 1);
+                bool bossEndsLevel = boss != null && boss.Kind == EnemyKind.Boss;
                 Enemy bossEnemy = boss != null ? SpawnBoss(boss) : null;
 
                 for (int i = 0; i < order.Count; i++)
                 {
-                    if (bossEndsGame && IsGone(bossEnemy)) break; // boss already dead: no more escorts
-                    SpawnEnemy(definition, i, order[i]);
+                    if (bossEndsLevel && IsGone(bossEnemy)) break; // boss already dead: no more escorts
+                    SpawnEnemy(definition, i, order[i], map);
                     if (i < order.Count - 1) yield return new WaitForSeconds(definition.SpawnInterval);
                 }
 
                 // Dead or despawned (destroyed objects compare equal to null).
                 _alive.RemoveAll(IsGone);
-                while (!WavePlanner.IsWaveOver(true, _alive.Count, bossEndsGame && bossEnemy != null, bossEnemy != null && !IsGone(bossEnemy)))
+                while (!WavePlanner.IsWaveOver(true, _alive.Count, bossEndsLevel && bossEnemy != null, bossEnemy != null && !IsGone(bossEnemy)))
                 {
                     yield return null;
                     _alive.RemoveAll(IsGone);
                 }
 
-                if (bossEndsGame) DespawnEscorts(); // the boss is dead: the team has won, nothing keeps attacking
-                if (bossEndsGame || wave == _total)
+                if (bossEndsLevel) DespawnEscorts(); // the boss is dead: nothing keeps attacking
+                if (level == _total)
                 {
                     // Story 026: the win is raised BEFORE the last OnWaveCleared, so GameOutcome.IsOver is already true when
-                    // the rest listeners (full heal, respawn, upgrade cards) hear it and they skip the rest. They must not
-                    // detect the last wave from GameConfig.Waves.Length: a map's Free Play set can have another length.
+                    // the rest listeners (full heal, respawn, upgrade cards) hear it and they skip the rest. They also compare
+                    // against GameConfig.TotalLevels (story 050), never a wave table length.
                     _allCleared = true;
                     BroadcastState();
                     OnAllWavesCleared?.Invoke();
-                    OnWaveCleared?.Invoke(wave);
+                    OnWaveCleared?.Invoke(level);
                     yield break;
                 }
-                OnWaveCleared?.Invoke(wave);
+                OnWaveCleared?.Invoke(level);
                 yield return new WaitForSeconds(_config.WaveRestSeconds);
+
+                int nextMap = _config.MapIndexForLevel(level + 1);
+                if (nextMap != map) yield return RunMapChange(nextMap);
             }
+        }
+
+        // Story 050, server: the map-change pause. The next map's name goes up on every machine, after MapChangeSeconds the map
+        // switches (every machine refits through MatchSetup.Changed), the wall heals by WallHealOnMapChange, anyone dead or downed
+        // gets up at full health; the name stays MapChangeHoldSeconds over the new map. Everything else carries over untouched.
+        private IEnumerator RunMapChange(int nextMap)
+        {
+            OnMapChangeStarted?.Invoke();
+            _announceMap = nextMap;
+            BroadcastState();
+            yield return new WaitForSeconds(_config.MapChangeSeconds);
+
+            Acid.ServerDespawnAll(); // nothing of the old map may land after the switch
+            if (MatchSetup.Instance != null) MatchSetup.Instance.ServerSetMap(nextMap);
+            var wall = FindFirstObjectByType<LastWave.Base.BaseHealth>();
+            if (wall != null) wall.ServerHeal(_config.WallHealOnMapChange);
+            foreach (var life in PlayerLife.All) life.ServerReviveForMapChange();
+            yield return new WaitForSeconds(_config.MapChangeHoldSeconds);
+
+            _announceMap = -1;
+            BroadcastState();
         }
 
         /// <summary>
@@ -392,11 +506,16 @@ namespace LastWave.Enemies
             StopAllCoroutines();
             DespawnEscorts(); // despawns everything in _alive: not only escorts, whatever is still alive
             Acid.ServerDespawnAll(); // story 031: acid still in flight goes too
+            if (_announceMap >= 0)
+            {
+                _announceMap = -1; // the game ended during a map-change pause: the message goes
+                BroadcastState();
+            }
         }
 
         /// <summary>
-        /// Server only (story 007): a new game. Stops and clears everything, goes back to before wave 1 on every
-        /// machine and starts the runner again (so wave 1 comes after the first-wave delay). Ignored on a client.
+        /// Server only (story 007, story 050): a new game. Stops and clears everything, goes back to before level 1 on every
+        /// machine and starts the runner again from level 1, map 1 (so level 1 comes after the first-wave delay). Ignored on a client.
         /// </summary>
         public void ServerReset()
         {
@@ -405,13 +524,13 @@ namespace LastWave.Enemies
             _wave = 0;
             _allCleared = false;
             BroadcastState();
-            StartCoroutine(RunWaves());
+            StartCoroutine(RunWaves(1));
         }
 
         private static bool IsGone(Enemy enemy) => enemy == null || !enemy.IsSpawned;
 
         // Story 031: the kind of every enemy of a wave in spawn order: the normal ones, with each special inserted at a random
-        // place so they come mixed in. A special the chosen map has no row for is left out.
+        // place so they come mixed in. A special the current map has no row for is left out.
         private List<EnemyKind> BuildSpawnOrder(WaveDefinition definition)
         {
             var order = new List<EnemyKind>(definition.Count);
@@ -425,7 +544,7 @@ namespace LastWave.Enemies
             return order;
         }
 
-        private void SpawnEnemy(WaveDefinition definition, int index, EnemyKind kind)
+        private void SpawnEnemy(WaveDefinition definition, int index, EnemyKind kind, int map)
         {
             var edge = WavePlanner.EdgeForSpawn(definition.Edges, index);
             float along = UnityEngine.Random.Range(-1f, 1f);
@@ -434,11 +553,12 @@ namespace LastWave.Enemies
                 SpawnAt(edge, along, definition.Speed, definition.Health);
                 return;
             }
-            // A special: its own speed, health and damage from the map row, with the difficulty's health and speed multipliers.
+            // A special: its own speed, health and damage from the map row, with the difficulty's multipliers and the map's strength.
             var row = _config.GetSpecial(kind);
             var difficulty = MatchSetup.CurrentDifficulty(_config);
+            float strength = _config.MapStrength(map); // the level's map, also without a session
             SpawnAt(edge, along, row.Speed * difficulty.SpeedMultiplier,
-                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier)), kind, 1f, row.PlayerDamage, row.BaseDamage);
+                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier * strength)), kind, 1f, row.PlayerDamage, row.BaseDamage);
         }
 
         // Same enemy prefab as every wave enemy; only the numbers differ.
@@ -488,10 +608,11 @@ namespace LastWave.Enemies
 
         private FastBufferWriter CreateStateWriter()
         {
-            var writer = new FastBufferWriter(sizeof(int) * 3, Allocator.Temp);
+            var writer = new FastBufferWriter(sizeof(int) * 4, Allocator.Temp);
             writer.WriteValueSafe(_wave);
             writer.WriteValueSafe(_total);
             writer.WriteValueSafe(_allCleared ? 1 : 0);
+            writer.WriteValueSafe(_announceMap);
             return writer;
         }
 
@@ -501,6 +622,7 @@ namespace LastWave.Enemies
             payload.ReadValueSafe(out _total);
             payload.ReadValueSafe(out int cleared);
             _allCleared = cleared != 0;
+            payload.ReadValueSafe(out _announceMap);
         }
 
         private void OnGUI()
@@ -509,10 +631,8 @@ namespace LastWave.Enemies
             if (_network == null || !_network.IsListening) return;
 
             // Story 017: the label sits on the wave plate at the top centre; sizes are reference pixels.
-            // "Get ready" covers the first-wave delay; the wave number stays up through the rest periods.
-            string text = _allCleared ? "All waves cleared"
-                : _wave == 0 ? "Get ready..."
-                : $"Wave {_wave} / {_total}";
+            // "Get ready" covers the first-wave delay; the level number stays up through the rest periods.
+            string text = _allCleared ? "All levels cleared" : _wave == 0 ? "Get ready..." : LevelText();
             float scale = UiSkin.Scale;
             var plateSize = _config.HudWavePlateSize * scale;
             var plate = new Rect((Screen.width - plateSize.x) * 0.5f, _config.HudWavePlateTop * scale, plateSize.x, plateSize.y);
@@ -521,6 +641,37 @@ namespace LastWave.Enemies
             UiSkin.Label(textRect, text, _config.WaveLabelFontSize, TextAnchor.MiddleCenter, _config.UiTextColor, FontStyle.Bold);
 
             DrawBossBars(plate.yMax + _config.HudBossBarSpacing * scale);
+            DrawMapChangeMessage();
+        }
+
+        // Story 050: "Level n / total", rebuilt only when the level, the total or the config text changes (not per frame).
+        private string LevelText()
+        {
+            if (_labelText == null || _labelWave != _wave || _labelTotal != _total || !ReferenceEquals(_labelFormat, _config.LevelLabelFormat))
+            {
+                _labelWave = _wave;
+                _labelTotal = _total;
+                _labelFormat = _config.LevelLabelFormat;
+                try { _labelText = string.Format(_labelFormat, _wave, _total); }
+                catch (FormatException) { _labelText = _labelFormat; }
+            }
+            return _labelText;
+        }
+
+        // Story 050: the centred "Map 2: Frozen Pass" message while the server has a map-change pause running (every machine).
+        private void DrawMapChangeMessage()
+        {
+            if (_announceMap < 0 || _config.Maps == null || _announceMap >= _config.Maps.Length) return;
+            if (_announceText == null || _announceFor != _announceMap || !ReferenceEquals(_announceFormat, _config.MapChangeFormat))
+            {
+                _announceFor = _announceMap;
+                _announceFormat = _config.MapChangeFormat;
+                try { _announceText = string.Format(_announceFormat, _announceMap + 1, _config.Maps[_announceMap].DisplayName); }
+                catch (FormatException) { _announceText = _announceFormat; }
+            }
+            float height = _config.MapChangeFontSize * 1.6f * UiSkin.Scale;
+            UiSkin.Label(new Rect(0f, (Screen.height - height) * 0.5f, Screen.width, height), _announceText,
+                _config.MapChangeFontSize, TextAnchor.MiddleCenter, _config.MapChangeColor, FontStyle.Bold);
         }
 
         // Story 006: one wide bar per living mini-boss or boss, centred under the wave label, on every machine.

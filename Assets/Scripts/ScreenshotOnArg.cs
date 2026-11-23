@@ -12,15 +12,6 @@ public class ScreenshotOnArg : MonoBehaviour
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--open-settings") >= 0) LastWave.UI.SettingsPanel.Open(null);
         // Story 024: --open-pause draws the pause menu over the first scene (no room needed; its buttons do nothing).
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--open-pause") >= 0) LastWave.UI.PauseMenu.ShowSample();
-        // Story 027: saved-progress test args (a normal run has none of them, so nothing changes):
-        // --progress-reset clears the saved progress (only map 1 open); --unlock-all opens every map; --unlock <n> opens maps 1 to n;
-        // --unlock-demo makes the end screen show the unlock line for map 2 without saving (use with --scene Game --force-outcome win).
-        // Applied in this order, so "--progress-reset --unlock 2" gives exactly maps 1 and 2.
-        var args = System.Environment.GetCommandLineArgs();
-        if (System.Array.IndexOf(args, "--progress-reset") >= 0) LastWave.Progress.PlayerProgress.Reset();
-        if (System.Array.IndexOf(args, "--unlock-all") >= 0) LastWave.Progress.PlayerProgress.SetHighestUnlocked(int.MaxValue);
-        if (int.TryParse(Arg("--unlock"), out int unlockCount) && unlockCount >= 1) LastWave.Progress.PlayerProgress.SetHighestUnlocked(unlockCount - 1);
-        if (System.Array.IndexOf(args, "--unlock-demo") >= 0) LastWave.Progress.PlayerProgress.ShowUnlockSample(1);
         // Story 022: --page play | howtoplay | select opens that menu page (default: the Main Menu).
         // Story 027: --page freeplay | join opens the Free Play screen or the join page; "play" is the Free Play screen (Play goes straight to it).
         var page = Arg("--page");
@@ -30,15 +21,17 @@ public class ScreenshotOnArg : MonoBehaviour
         if (menu != null && page == "howtoplay") menu.ShowPage(LastWave.Network.RoomMenu.Page.HowToPlay);
         // Story 023: --page select draws the character cards with fake picks (layout only, no room).
         if (menu != null && page == "select") menu.ShowSampleSelect();
-        // Story 026: --map 1-3 --difficulty easy|medium|hard picks the match the host plays (applied by the
-        // host's MatchSetup when its session starts; a client ignores it). The Free Play page (story 027) is the real menu.
+        // Story 026: --difficulty easy|medium|hard picks the difficulty the host plays (applied by the host's MatchSetup when its
+        // session starts; a client ignores it). The Free Play page (story 027) is the real menu.
         ReadMatchArgs();
-        // Story 034: --swarm <count> makes every wave spawn <count> enemies (0.1 s apart); --start-wave <n> starts the host's
-        // waves at wave n (the boss of that wave comes with it). Both are host-side and absent in a normal run.
+        // Story 034: --swarm <count> makes every wave spawn <count> enemies (0.1 s apart). Story 050: --start-level <n> starts the host's
+        // run at level n (the map follows: levels 11-20 are map 2, 21-30 map 3; the boss of that level comes with it); --start-wave is
+        // the same argument under its old name. Host-side and absent in a normal run.
         if (int.TryParse(Arg("--swarm"), out int swarm) && swarm > 0) LastWave.Enemies.WaveManager.DebugSwarmCount = swarm;
-        if (int.TryParse(Arg("--start-wave"), out int startWave) && startWave > 1) LastWave.Enemies.WaveManager.DebugStartWave = startWave;
+        if ((int.TryParse(Arg("--start-level"), out int startLevel) || int.TryParse(Arg("--start-wave"), out startLevel)) && startLevel > 1)
+            LastWave.Enemies.WaveManager.DebugStartLevel = startLevel;
         // Story 031: --spawn <charger|spitter|bomber|brute>[:count] makes the host's first wave only that special kind (count
-        // default 3). Combine with --start-wave and --swarm (the swarm still applies to the later waves). Needs the map to have a
+        // default 3). Combine with --start-level and --swarm (the swarm still applies to the later waves). Needs the map to have a
         // row for the kind (map 1 does). Absent in a normal run.
         ReadSpawnArg();
         // Story 047: --camera-x <0..1> holds this machine's camera at that fraction of the map width (0 = left end, 1 = right end;
@@ -58,22 +51,16 @@ public class ScreenshotOnArg : MonoBehaviour
         go.AddComponent<ScreenshotOnArg>();
     }
 
-    // Story 026: parses the match arguments into MatchSetup.CommandLineChoice. A missing or invalid value is "not given".
+    // Story 026: parses --difficulty into MatchSetup.CommandLineDifficulty. A missing or invalid value is "not given".
     static void ReadMatchArgs()
     {
-        string map = Arg("--map"), difficulty = Arg("--difficulty");
-        if (map == null && difficulty == null) return;
+        string difficulty = Arg("--difficulty");
         var config = LastWave.Config.GameConfig.Instance;
-        var choice = new LastWave.Network.MatchChoice { Map = -1, Difficulty = -1 };
-        if (int.TryParse(map, out int m) && m >= 1) choice.Map = m - 1;
-        else if (map != null) Debug.LogWarning($"--map {map}: expected a number from 1; ignored.");
-        if (difficulty != null && config != null && config.Difficulties != null)
-        {
-            for (int i = 0; i < config.Difficulties.Length; i++)
-                if (string.Equals(config.Difficulties[i].DisplayName, difficulty.Trim(), System.StringComparison.OrdinalIgnoreCase)) choice.Difficulty = i;
-            if (choice.Difficulty < 0) Debug.LogWarning($"--difficulty {difficulty}: not a difficulty name in GameConfig; ignored.");
-        }
-        LastWave.Network.MatchSetup.CommandLineChoice = choice;
+        if (difficulty == null || config == null || config.Difficulties == null) return;
+        for (int i = 0; i < config.Difficulties.Length; i++)
+            if (string.Equals(config.Difficulties[i].DisplayName, difficulty.Trim(), System.StringComparison.OrdinalIgnoreCase))
+                LastWave.Network.MatchSetup.CommandLineDifficulty = i;
+        if (LastWave.Network.MatchSetup.CommandLineDifficulty < 0) Debug.LogWarning($"--difficulty {difficulty}: not a difficulty name in GameConfig; ignored.");
     }
 
     // Story 031: parses --spawn kind[:count]; an unknown kind is a warning and ignored.

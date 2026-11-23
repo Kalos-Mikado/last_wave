@@ -5,16 +5,16 @@ using UnityEngine;
 
 namespace LastWave.Network
 {
-    /// <summary>Story 026: the match the host chose: a map and a difficulty. Indices into <see cref="GameConfig"/>.</summary>
+    /// <summary>Story 026, story 050: the match state: the difficulty the host chose and the map the run is on now. Indices into <see cref="GameConfig"/>.</summary>
     public struct MatchChoice : INetworkSerializable, IEquatable<MatchChoice>
     {
-        /// <summary>Index into <see cref="GameConfig.Maps"/>.</summary>
+        /// <summary>Index into <see cref="GameConfig.Maps"/>: the map the run is on now (story 050: changes during the run, server-written).</summary>
         public int Map;
 
         /// <summary>Index into <see cref="GameConfig.Difficulties"/>; below 0 means <see cref="GameConfig.DefaultDifficultyIndex"/>.</summary>
         public int Difficulty;
 
-        /// <summary>Map 0 and the default difficulty: the game as it was before story 026.</summary>
+        /// <summary>Map 0 and the default difficulty: the start of a run.</summary>
         public static MatchChoice Default => new MatchChoice { Map = 0, Difficulty = -1 };
 
         /// <inheritdoc />
@@ -29,25 +29,26 @@ namespace LastWave.Network
     }
 
     /// <summary>
-    /// Story 026 (<c>design/game-brief.md</c> Features 26-28): which map and difficulty the current session plays,
-    /// server-authoritative. It sits on the same session NetworkObject as <see cref="CharacterSelection"/> (one prefab, spawned
-    /// by <see cref="RoomService"/> when the server starts), so it exists in the lobby, survives the Game scene load
+    /// Story 026, story 050 (<c>design/game-brief.md</c> Features 26-28, 50): the difficulty of the session and the map the
+    /// run is on now, server-authoritative. It sits on the same session NetworkObject as <see cref="CharacterSelection"/> (one prefab,
+    /// spawned by <see cref="RoomService"/> when the server starts), so it exists in the lobby, survives the Game scene load
     /// (dynamically spawned objects move to DontDestroyOnLoad) and survives Restart. The server writes; everyone reads.
     /// <para>
-    /// Timing: the host chooses in the lobby, before <see cref="RoomService.StartGame"/> loads the Game scene. A client
-    /// normally has the value before its Game scene starts, but the network variable and the scene load travel separately,
-    /// so every reader (map, walls, base, enemy art) also listens to <see cref="Changed"/> and re-applies the map.
+    /// The host chooses the difficulty in the lobby flow, before <see cref="RoomService.StartGame"/> loads the Game scene. The map is
+    /// driven by the run: <c>WaveManager</c> sets it at the start of a run (map 1, or the map of <c>--start-level</c>) and at each
+    /// map change (<see cref="ServerSetMap"/>). A client normally has the value before its Game scene starts, but the network
+    /// variable and the scene load travel separately, so every reader (map, walls, wall, enemy art) also listens to
+    /// <see cref="Changed"/> and re-applies the map; that is also how the map switches on every machine mid-run.
     /// </para>
     /// <para>
-    /// Debug/test: the host can choose from the command line, <c>--map 1-3 --difficulty easy|medium|hard</c>
-    /// (parsed by <c>ScreenshotOnArg</c> into <see cref="CommandLineChoice"/>, applied on the server at spawn). The Free Play
-    /// page (story 027) calls <see cref="ServerChoose"/>.
+    /// Debug/test: the host can choose the difficulty from the command line, <c>--difficulty easy|medium|hard</c>
+    /// (parsed by <c>ScreenshotOnArg</c> into <see cref="CommandLineDifficulty"/>, applied on the server at spawn).
     /// </para>
     /// </summary>
     /// <example>
     /// <code>
-    /// MatchSetup.Instance.ServerChoose(map: 1, difficulty: 2); // host, in the lobby
-    /// var map = MatchSetup.CurrentMap(GameConfig.Instance);                                   // anyone, any time
+    /// MatchSetup.Instance.ServerChooseDifficulty(2);              // host, before the game starts
+    /// var map = MatchSetup.CurrentMap(GameConfig.Instance);       // anyone, any time
     /// </code>
     /// </example>
     public sealed class MatchSetup : NetworkBehaviour
@@ -64,10 +65,10 @@ namespace LastWave.Network
         public static event Action Changed;
 
         /// <summary>
-        /// A choice given on the command line (set by <c>ScreenshotOnArg</c> at boot); null when none. Each field below 0
-        /// is "not given". Applied by the server when the setup spawns; clients ignore it.
+        /// A difficulty index given on the command line (set by <c>ScreenshotOnArg</c> at boot); below 0 when not given.
+        /// Applied by the server when the setup spawns; clients ignore it.
         /// </summary>
-        public static MatchChoice? CommandLineChoice { get; set; }
+        public static int CommandLineDifficulty { get; set; } = -1;
 
         // Domain reload is off in the editor: statics survive Stop/Play, so clear them at the start of every run.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -75,7 +76,7 @@ namespace LastWave.Network
         {
             Instance = null;
             Changed = null;
-            CommandLineChoice = null;
+            CommandLineDifficulty = -1;
         }
 
         /// <summary>The raw choice as synced (not clamped). Prefer the static resolvers, which also work with no session.</summary>
@@ -86,13 +87,7 @@ namespace LastWave.Network
         {
             Instance = this;
             _choice.OnValueChanged += HandleChoiceChanged;
-            if (IsServer && CommandLineChoice.HasValue)
-            {
-                var given = CommandLineChoice.Value;
-                var current = MatchChoice.Default;
-                ServerChoose(given.Map >= 0 ? given.Map : current.Map,
-                    given.Difficulty >= 0 ? given.Difficulty : current.Difficulty);
-            }
+            if (IsServer && CommandLineDifficulty >= 0) ServerChooseDifficulty(CommandLineDifficulty);
             Changed?.Invoke();
         }
 
@@ -107,28 +102,45 @@ namespace LastWave.Network
         private static void HandleChoiceChanged(MatchChoice previous, MatchChoice current) => Changed?.Invoke();
 
         /// <summary>
-        /// Server only: sets the match. Returns false (and changes nothing) on a client or when an index is out of range.
-        /// Call it before <see cref="RoomService.StartGame"/>; a change during a game takes effect at the next Restart for the
-        /// waves, but the map art would switch at once, so the Free Play page (story 027) only offers it in the lobby.
+        /// Server only: sets the difficulty (the map stays). Returns false (and changes nothing) on a client or when the index is
+        /// out of range. Call it before <see cref="RoomService.StartGame"/>; the waves of a run are built from it when the run starts.
         /// </summary>
-        /// <param name="map">Index into <see cref="GameConfig.Maps"/>.</param>
         /// <param name="difficulty">Index into <see cref="GameConfig.Difficulties"/>, or below 0 for the default.</param>
-        public bool ServerChoose(int map, int difficulty)
+        public bool ServerChooseDifficulty(int difficulty)
         {
             if (!IsServer) return false;
             var config = GameConfig.Instance;
-            if (config.Maps == null || map < 0 || map >= config.Maps.Length)
-            {
-                Debug.LogWarning($"MatchSetup: map index {map} is out of range; choice ignored.");
-                return false;
-            }
             if (config.Difficulties != null && difficulty >= config.Difficulties.Length)
             {
                 Debug.LogWarning($"MatchSetup: difficulty index {difficulty} is out of range; choice ignored.");
                 return false;
             }
-            _choice.Value = new MatchChoice { Map = map, Difficulty = difficulty };
-            Debug.Log($"MatchSetup: map {map + 1}, difficulty {DifficultyIndex(config)}.");
+            var choice = _choice.Value;
+            choice.Difficulty = difficulty;
+            choice.Map = 0; // a new game from the same lobby starts on map 1, not on the map the last run ended
+            _choice.Value = choice;
+            Debug.Log($"MatchSetup: difficulty {DifficultyIndex(config)}.");
+            return true;
+        }
+
+        /// <summary>
+        /// Server only (story 050): sets the map the run is on; every machine re-applies it through <see cref="Changed"/>.
+        /// Returns false (and changes nothing) on a client or when the index is out of range.
+        /// </summary>
+        /// <param name="map">Index into <see cref="GameConfig.Maps"/>.</param>
+        public bool ServerSetMap(int map)
+        {
+            if (!IsServer) return false;
+            var config = GameConfig.Instance;
+            if (config.Maps == null || map < 0 || map >= config.Maps.Length)
+            {
+                Debug.LogWarning($"MatchSetup: map index {map} is out of range; ignored.");
+                return false;
+            }
+            var choice = _choice.Value;
+            choice.Map = map;
+            _choice.Value = choice;
+            Debug.Log($"MatchSetup: map {map + 1}.");
             return true;
         }
 
@@ -143,7 +155,7 @@ namespace LastWave.Network
             return choice;
         }
 
-        /// <summary>The map of the current match (map 1 when no match is chosen). Never null while <see cref="GameConfig.Maps"/> has an entry; a bare default otherwise.</summary>
+        /// <summary>The map the run is on now (map 1 when there is no session). Never null while <see cref="GameConfig.Maps"/> has an entry; a bare default otherwise.</summary>
         /// <param name="config">The game config.</param>
         public static MapDefinition CurrentMap(GameConfig config)
         {

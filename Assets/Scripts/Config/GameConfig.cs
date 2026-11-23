@@ -570,6 +570,57 @@ namespace LastWave.Config
         /// <summary>Seconds of rest after a wave is cleared, before the next one (story 012 raised it from 10 to 15 so the upgrade cards can be read; own call).</summary>
         [Min(0f)] public float WaveRestSeconds = 15f;
 
+        // ---- Story 050: one run of levels across all maps (design/game-brief.md Feature 50) ----
+
+        /// <summary>Story 050: levels (one wave each) played on each map before the map changes (brief: 10). A map's wave table row for a level is (level - 1) % this, counted from row 1.</summary>
+        [Min(1)] public int LevelsPerMap = 10;
+
+        /// <summary>Story 050: levels in one run: <see cref="LevelsPerMap"/> times the number of <see cref="Maps"/> (30 with three maps). The run is won when the boss of the last one dies. Every "last wave" check uses this, never a wave table length.</summary>
+        public int TotalLevels => LevelsPerMap * Mathf.Max(1, Maps != null ? Maps.Length : 1);
+
+        /// <summary>Story 050: index into <see cref="Maps"/> a 1-based level is played on: (level - 1) / <see cref="LevelsPerMap"/>, clamped to the last map.</summary>
+        /// <param name="level">1-based level number.</param>
+        public int MapIndexForLevel(int level)
+        {
+            int maps = Mathf.Max(1, Maps != null ? Maps.Length : 1);
+            return Mathf.Clamp((Mathf.Max(1, level) - 1) / Mathf.Max(1, LevelsPerMap), 0, maps - 1);
+        }
+
+        /// <summary>Story 050: enemy strength added per map passed: the wave counts and health of map n (0-based) are multiplied by 1 + this x n, on top of the difficulty. 0 = every map's table as written.</summary>
+        [Min(0f)] public float MapStrengthStep = 0.5f;
+
+        /// <summary>Story 050: the strength multiplier of a map (0-based index): 1 + <see cref="MapStrengthStep"/> x index.</summary>
+        /// <param name="map">Map index.</param>
+        public float MapStrength(int map) => 1f + MapStrengthStep * Mathf.Max(0, map);
+
+        /// <summary>
+        /// Story 050: difficulty keeps climbing across maps. From the first level of map 2 on, a level's enemy count, enemy health
+        /// and count of each special kind are at least the previous level's times (1 + this); the table row (with
+        /// <see cref="MapStrength"/>) wins when it is higher. Map 1 plays its table as written. 0 = never easier than the level before.
+        /// </summary>
+        [Min(0f)] public float LevelCarryGrowth = 0.03f;
+
+        /// <summary>Story 050: seconds of the map-change pause after the last boss of a map and its normal rest: the next map's name is shown, then the map switches.</summary>
+        [Min(0f)] public float MapChangeSeconds = 5f;
+
+        /// <summary>Story 050: seconds the map name stays on screen over the new map after the switch, before the next level starts.</summary>
+        [Min(0f)] public float MapChangeHoldSeconds = 2f;
+
+        /// <summary>Story 050: fraction of the wall's maximum health restored at a map change (0.5 = half).</summary>
+        [Range(0f, 1f)] public float WallHealOnMapChange = 0.5f;
+
+        /// <summary>Story 050: centred message at a map change; {0} is the map number from 1, {1} the map's name.</summary>
+        public string MapChangeFormat = "Map {0}: {1}";
+
+        /// <summary>Story 050: font size of the map-change message, in reference pixels.</summary>
+        [Min(8)] public int MapChangeFontSize = 64;
+
+        /// <summary>Story 050: colour of the map-change message.</summary>
+        public Color MapChangeColor = new Color(1f, 0.82f, 0.25f, 1f);
+
+        /// <summary>Story 050: wave plate text; {0} is the current level, {1} <see cref="TotalLevels"/>.</summary>
+        public string LevelLabelFormat = "Level {0} / {1}";
+
         /// <summary>
         /// Half width and half height of the play area, in world units; enemies spawn on its edges (right edge: y from
         /// -Y to +Y). Story 015: Y is 4.2 so enemies spawn and walk in the grass lane between the map walls (top wall at
@@ -678,13 +729,13 @@ namespace LastWave.Config
         /// <summary>Colour of the placeholder base marker. Since story 015 the base shows images and this is no longer used by the scene (kept only because WaveManager still reads it for an optional marker).</summary>
         public Color BaseColor = new Color(0.2f, 0.45f, 1f);
 
-        /// <summary>Font size of the "Wave n / total" label. Story 017: reference pixels, drawn on <see cref="HudWavePlateTexture"/>.</summary>
+        /// <summary>Font size of the "Level n / total" label. Story 017: reference pixels, drawn on <see cref="HudWavePlateTexture"/>.</summary>
         [Min(8)] public int WaveLabelFontSize = 28;
 
         /// <summary>
-        /// One row per wave, in order; the row count is the number of waves (brief: 10). Story 026: this is the default
-        /// Free Play set, used by every map whose <see cref="MapDefinition.FreePlayWaves"/> is empty (all three by default),
-        /// together with <see cref="Bosses"/>.
+        /// One row per wave, in order (brief: 10 per map, see <see cref="LevelsPerMap"/>). Story 026: this is the default
+        /// wave set, used by every map whose <see cref="MapDefinition.FreePlayWaves"/> is empty (all three by default),
+        /// together with <see cref="Bosses"/>. Story 050: a map's row for a level is (level - 1) % <see cref="LevelsPerMap"/>.
         /// Every wave spawns on the right edge (lane layout, story 008); later waves are faster and bigger.
         /// Bullet damage is 10, so Health 20 is two hits.
         /// </summary>
@@ -1041,9 +1092,9 @@ namespace LastWave.Config
 
         /// <summary>
         /// Extra enemies that join a wave, one per wave (the first entry for a wave is used). The wave row
-        /// still gives the normal enemies, which are the escorts. When a <see cref="EnemyKind.Boss"/> dies the team
-        /// wins at once: the rest of that wave is despawned and any later waves are skipped.
-        /// Defaults: a mini-boss in wave 5 and the boss in wave 10 (bullet damage is 10, so 300 health is 30 hits).
+        /// still gives the normal enemies, which are the escorts. When a <see cref="EnemyKind.Boss"/> dies its level ends at once
+        /// (the rest of that wave is despawned); the team wins when that is the last level of the run (story 050).
+        /// Wave numbers count within a map. Defaults: a mini-boss in wave 5 and the boss in wave 10 (bullet damage is 10, so 300 health is 30 hits).
         /// </summary>
         public BossDefinition[] Bosses =
         {
@@ -1056,7 +1107,7 @@ namespace LastWave.Config
         // writes them into the asset and fills the empty texture references from each map's ArtFolder / BackgroundName.
 
         /// <summary>
-        /// The maps, in order (brief: 3). Each holds its pictures, its measured look numbers, its Free Play set.
+        /// The maps, in order (brief: 3). Story 050: one run plays them in this order, <see cref="LevelsPerMap"/> levels each. Each holds its pictures, its measured look numbers, its wave set.
         /// Map 1 carries exactly the numbers the game used before story 026. Adding a map is data only: a new entry plus art.
         /// </summary>
         public MapDefinition[] Maps = DefaultMaps();
@@ -1602,28 +1653,19 @@ namespace LastWave.Config
         /// <summary>Story 025: seconds the online sign-in, and then the session create or join, may each take before giving up.</summary>
         [Min(1f)] public float OnlineTimeoutSeconds = 15f;
 
-        // ---- Story 027: Free Play screen, map unlocks. All positions are in reference pixels (see UiReferenceHeight). ----
+        // ---- Story 027, story 050: Free Play screen (difficulty only). All positions are in reference pixels (see UiReferenceHeight). ----
         // The pages use the menu panel (MenuPanelPosition, MenuPanelPadding, MenuButtonHeight, MenuRowSpacing) like the other menu pages.
 
-        /// <summary>Story 027: width of the Free Play page's panel (wider than <see cref="MenuPanelWidth"/> so the map and difficulty buttons sit side by side).</summary>
+        /// <summary>Story 027: width of the Free Play page's panel (wider than <see cref="MenuPanelWidth"/> so the three difficulty buttons sit side by side).</summary>
         [Min(1f)] public float FreePlayPanelWidth = 880f;
-
-        /// <summary>Story 027: heading above the map buttons.</summary>
-        public string FreePlayMapTitleText = "Choose a map";
 
         /// <summary>Story 027: heading above the difficulty buttons.</summary>
         public string FreePlayDifficultyTitleText = "Choose a difficulty";
 
-        /// <summary>Story 027: text of a locked map's button; {0} is the map name. A new line splits it into two lines.</summary>
-        public string FreePlayLockedFormat = "{0}\nLocked";
-
-        /// <summary>Story 027: font size of the map and difficulty buttons, in reference pixels.</summary>
+        /// <summary>Story 027: font size of the difficulty buttons, in reference pixels.</summary>
         [Min(8)] public int FreePlayChoiceFontSize = 24;
 
-        /// <summary>Story 027: colour multiplied onto a locked map's button and text (drawn dim, cannot be clicked).</summary>
-        public Color FreePlayLockedTint = new Color(0.85f, 0.85f, 0.85f, 1f);
-
-        /// <summary>Story 027: colour of the outline drawn round the chosen map and the chosen difficulty.</summary>
+        /// <summary>Story 027: colour of the outline drawn round the chosen difficulty.</summary>
         public Color FreePlaySelectedColor = new Color(1f, 0.82f, 0.25f, 1f);
 
         /// <summary>Story 027: thickness of that outline, in reference pixels.</summary>
@@ -1632,32 +1674,23 @@ namespace LastWave.Config
         /// <summary>Story 027: gap between two buttons in a row of choices, in reference pixels.</summary>
         [Min(0f)] public float FreePlayChoiceGap = 14f;
 
-        /// <summary>Story 027: button that creates an online room with the chosen map and difficulty.</summary>
+        /// <summary>Story 027: button that creates an online room with the chosen difficulty.</summary>
         public string FreePlayCreateRoomText = "Create room";
 
-        /// <summary>Story 027: button that opens the join page (a friend joins with the host's choice).</summary>
+        /// <summary>Story 027: button that opens the join page (a friend joins with the host's difficulty).</summary>
         public string FreePlayJoinRoomText = "Join room";
 
         /// <summary>Story 027: join page, line above the code field.</summary>
         public string JoinCodeLabelText = "Room code:";
 
-        /// <summary>Story 027: join page, line telling the joiner who picks the map and difficulty.</summary>
-        public string JoinHostChoosesText = "The host chooses the map and difficulty.";
+        /// <summary>Story 027: join page, line telling the joiner who picks the difficulty.</summary>
+        public string JoinHostChoosesText = "The host chooses the difficulty.";
 
         /// <summary>Story 027: join page, the button that joins with the typed code.</summary>
         public string JoinButtonText = "Join";
 
-        /// <summary>Story 027: lobby line showing the host's choice; {0} is the map name, {1} the difficulty name.</summary>
-        public string LobbyMatchFormat = "Map: {0}\nDifficulty: {1}";
-
-        /// <summary>Story 027: end screen line when this win unlocked a map; {0} is the map number from 1, {1} its name.</summary>
-        public string EndUnlockFormat = "Map {0} unlocked: {1}";
-
-        /// <summary>Story 027: font size of the unlock line on the end screen, in reference pixels.</summary>
-        [Min(8)] public int EndUnlockFontSize = 34;
-
-        /// <summary>Story 027: colour of the unlock line on the end screen.</summary>
-        public Color EndUnlockColor = new Color(1f, 0.82f, 0.25f, 1f);
+        /// <summary>Story 027: lobby line showing the host's choice; {0} is the difficulty name.</summary>
+        public string LobbyMatchFormat = "Difficulty: {0}";
 
         /// <summary>Story 022: How to Play panel width in reference pixels (wider than <see cref="MenuPanelWidth"/> so each line fits on one row). Its height follows the lines.</summary>
         [Min(1f)] public float HowToPlayPanelWidth = 720f;
@@ -1665,7 +1698,7 @@ namespace LastWave.Config
         /// <summary>Story 022: title at the top of the How to Play panel.</summary>
         public string HowToPlayTitleText = "How to Play";
 
-        /// <summary>Story 022: How to Play lines, one row each, top to bottom (a long line wraps and its row grows). Story 026: <c>{0}</c> in a line is replaced by the number of waves of the chosen set (Free Play of the chosen map by default).</summary>
+        /// <summary>Story 022: How to Play lines, one row each, top to bottom (a long line wraps and its row grows). Story 026: <c>{0}</c> in a line is replaced by <see cref="TotalLevels"/>.</summary>
         public string[] HowToPlayLines =
         {
             "WASD: move",
@@ -1674,7 +1707,7 @@ namespace LastWave.Config
             "Hold E near the base: repair it",
             "Hold E near a downed friend: revive them",
             "ESC: pause",
-            "Goal: survive all {0} waves and defeat any boss",
+            "Goal: survive all {0} levels and defeat the final boss",
         };
 
         /// <summary>Story 022: font size of the How to Play title, in reference pixels.</summary>

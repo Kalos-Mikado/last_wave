@@ -1,6 +1,5 @@
 using LastWave.Config;
 using LastWave.Player;
-using LastWave.Progress;
 using LastWave.UI;
 using Unity.Netcode;
 using UnityEngine;
@@ -31,11 +30,11 @@ namespace LastWave.Network
         {
             /// <summary>Play, How to Play, Setting, Quit.</summary>
             Main,
-            /// <summary>Story 027: join page: room code, Join, Back (to Free Play). A joining client does not choose map or difficulty.</summary>
+            /// <summary>Story 027: join page: room code, Join, Back (to Free Play). A joining client does not choose the difficulty.</summary>
             Room,
             /// <summary>Controls and goal, Back.</summary>
             HowToPlay,
-            /// <summary>Story 027: map, difficulty, then Create room / Join room, Back (to the Main Menu).</summary>
+            /// <summary>Story 027, story 050: difficulty, then Create room / Join room, Back (to the Main Menu).</summary>
             FreePlay,
         }
 
@@ -44,21 +43,17 @@ namespace LastWave.Network
         private RoomService _room;
         private string _codeInput = string.Empty;
         private Page _page = Page.Main;
-        private string[] _howToPlayLines;   // story 026: HowToPlayLines with {0} filled; rebuilt only when the wave count or config changes
+        private string[] _howToPlayLines;   // HowToPlayLines with {0} filled; rebuilt only when the level count or config changes
         private string[] _howToPlaySource;
-        private int _howToPlayWaves = -1;
+        private int _howToPlayLevels = -1;
         private bool _samplePicks; // story 023 capture flag: cards with fake picks, no room
 
-        // Story 027: the Free Play screen's choice, and the choice waiting to be sent to MatchSetup once the host is up.
-        private int _freeMap;
+        // Story 027: the Free Play screen's difficulty, and the choice waiting to be sent to MatchSetup once the host is up.
         private int _freeDifficulty = -1;
         private bool _pendingChoice;
-        private int _pendingMap, _pendingDifficulty;
-        private string[] _lockedLabels;     // "{0}\nLocked" per map, rebuilt only when the config text or map list changes
-        private string _lockedFormat;
-        private MapDefinition[] _lockedMaps;
-        private string _lobbyMatchText;     // the lobby's "Map / Difficulty" lines, rebuilt only when the choice changes
-        private int _lobbyMap = -1, _lobbyDifficulty = -1;
+        private int _pendingDifficulty;
+        private string _lobbyMatchText;     // the lobby's "Difficulty" line, rebuilt only when the choice changes
+        private int _lobbyDifficulty = -1;
         private string _lobbyMatchFormat;
 
         // Story 023: character-card pictures (first idle frame of each body sheet) and taken-by labels, built once, not per frame.
@@ -104,9 +99,7 @@ namespace LastWave.Network
             var setup = MatchSetup.Instance;
             if (setup == null || !setup.IsSpawned || !setup.IsServer) return;
             _pendingChoice = false;
-            // The unlock rule is the host's own progress; the screen never offers a locked map, this is the second guard.
-            int map = PlayerProgress.IsMapUnlocked(_pendingMap) ? _pendingMap : 0;
-            setup.ServerChoose(map, _pendingDifficulty);
+            setup.ServerChooseDifficulty(_pendingDifficulty);
         }
 
         private void Awake()
@@ -195,7 +188,7 @@ namespace LastWave.Network
                     Label(config, "Room code (give it to your friends):", config.UiTextColor);
                     Field(config, _room.JoinCode ?? string.Empty); // a text field so the code can be copied
                     Label(config, $"Players: {_room.PlayerCount}/{config.MaxPlayers}", config.UiTextColor);
-                    Label(config, LobbyMatchText(config), config.UiTextColor); // story 027: the host's map and difficulty
+                    Label(config, LobbyMatchText(config), config.UiTextColor); // story 027: the host's difficulty
                     // Story 023 AC 6: another player confirmed the character I had selected; shown until I pick again.
                     var lobbySelection = CharacterSelection.Instance;
                     if (lobbySelection != null && NetworkManager.Singleton != null && lobbySelection.WasTaken(NetworkManager.Singleton.LocalClientId))
@@ -478,35 +471,23 @@ namespace LastWave.Network
             }
         }
 
-        // Story 027: the Free Play screen: map row, difficulty row, then Create room / Join room and Back.
+        // Story 027, story 050: the Free Play screen: difficulty row, then Create room / Join room and Back.
         private void DrawFreePlay(GameConfig config)
         {
-            var maps = config.Maps ?? new MapDefinition[0];
             var difficulties = config.Difficulties ?? new DifficultyDefinition[0];
             if (_freeDifficulty < 0 || _freeDifficulty >= difficulties.Length)
                 _freeDifficulty = Mathf.Clamp(config.DefaultDifficultyIndex, 0, Mathf.Max(0, difficulties.Length - 1));
-            if (!PlayerProgress.IsMapUnlocked(_freeMap)) _freeMap = 0;
 
             float scale = UiSkin.Scale;
             float gap = config.FreePlayChoiceGap * scale;
 
-            Label(config, config.FreePlayMapTitleText, config.UiTextColor);
-            var row = NextRow(config, config.MenuButtonHeight * scale);
-            float width = (row.width - Mathf.Max(0, maps.Length - 1) * gap) / Mathf.Max(1, maps.Length);
-            for (int i = 0; i < maps.Length; i++)
-            {
-                bool unlocked = PlayerProgress.IsMapUnlocked(i);
-                var rect = new Rect(row.x + i * (width + gap), row.y, width, row.height);
-                if (ChoiceButton(config, rect, unlocked ? maps[i].DisplayName : LockedLabel(config, maps, i), i == _freeMap, !unlocked)) _freeMap = i;
-            }
-
             Label(config, config.FreePlayDifficultyTitleText, config.UiTextColor);
-            row = NextRow(config, config.MenuButtonHeight * scale);
-            width = (row.width - Mathf.Max(0, difficulties.Length - 1) * gap) / Mathf.Max(1, difficulties.Length);
+            var row = NextRow(config, config.MenuButtonHeight * scale);
+            float width = (row.width - Mathf.Max(0, difficulties.Length - 1) * gap) / Mathf.Max(1, difficulties.Length);
             for (int i = 0; i < difficulties.Length; i++)
             {
                 var rect = new Rect(row.x + i * (width + gap), row.y, width, row.height);
-                if (ChoiceButton(config, rect, difficulties[i].DisplayName, i == _freeDifficulty, false)) _freeDifficulty = i;
+                if (ChoiceButton(config, rect, difficulties[i].DisplayName, i == _freeDifficulty)) _freeDifficulty = i;
             }
 
             if (Button(config, config.FreePlayCreateRoomText)) BeginHosting();
@@ -514,30 +495,21 @@ namespace LastWave.Network
             if (Button(config, config.MenuBackText)) _page = Page.Main;
         }
 
-        // Story 027: creates the online room and remembers the choice for Update to hand to MatchSetup.
+        // Story 027: creates the online room and remembers the difficulty for Update to hand to MatchSetup.
         private void BeginHosting()
         {
-            _pendingMap = _freeMap;
             _pendingDifficulty = _freeDifficulty;
             _pendingChoice = true;
             _room.CreateRoom();
             if (_room.State == RoomState.Menu) _pendingChoice = false; // refused or failed at once; the message shows
         }
 
-        // One button of a row of choices: outlined when chosen; a locked one is dimmed, disabled, and returns false.
-        private bool ChoiceButton(GameConfig config, Rect rect, string text, bool selected, bool locked)
+        // One button of a row of choices: outlined when chosen.
+        private bool ChoiceButton(GameConfig config, Rect rect, string text, bool selected)
         {
             if (_measuring) return false;
             var previousColor = GUI.color;
-            bool previousEnabled = GUI.enabled;
-            if (locked)
-            {
-                GUI.color = previousColor * config.FreePlayLockedTint;
-                GUI.enabled = false;
-            }
             bool clicked = UiSkin.Button(rect, text, config.FreePlayChoiceFontSize);
-            GUI.color = previousColor;
-            GUI.enabled = previousEnabled;
             if (selected && Event.current.type == EventType.Repaint)
             {
                 float t = config.FreePlaySelectedThickness * UiSkin.Scale;
@@ -548,54 +520,36 @@ namespace LastWave.Network
                 GUI.DrawTexture(new Rect(rect.xMax - t, rect.y, t, rect.height), Texture2D.whiteTexture);
                 GUI.color = previousColor;
             }
-            return clicked && !locked;
+            return clicked;
         }
 
-        // "{0}\nLocked" per map, built once per config text / map list (not per frame).
-        private string LockedLabel(GameConfig config, MapDefinition[] maps, int index)
-        {
-            if (_lockedLabels == null || _lockedLabels.Length != maps.Length || !ReferenceEquals(_lockedFormat, config.FreePlayLockedFormat) || !ReferenceEquals(_lockedMaps, maps))
-            {
-                _lockedFormat = config.FreePlayLockedFormat;
-                _lockedMaps = maps;
-                _lockedLabels = new string[maps.Length];
-                for (int i = 0; i < maps.Length; i++)
-                {
-                    try { _lockedLabels[i] = string.Format(_lockedFormat, maps[i].DisplayName); }
-                    catch (System.FormatException) { _lockedLabels[i] = _lockedFormat; }
-                }
-            }
-            return _lockedLabels[index];
-        }
-
-        // Story 027: the lobby's "Map / Difficulty" text from the synced MatchSetup (same on every machine), cached per choice.
+        // Story 027: the lobby's "Difficulty" text from the synced MatchSetup (same on every machine), cached per choice.
         private string LobbyMatchText(GameConfig config)
         {
             var choice = MatchSetup.Resolve(config);
-            if (_lobbyMatchText == null || choice.Map != _lobbyMap || choice.Difficulty != _lobbyDifficulty || !ReferenceEquals(_lobbyMatchFormat, config.LobbyMatchFormat))
+            if (_lobbyMatchText == null || choice.Difficulty != _lobbyDifficulty || !ReferenceEquals(_lobbyMatchFormat, config.LobbyMatchFormat))
             {
-                _lobbyMap = choice.Map;
                 _lobbyDifficulty = choice.Difficulty;
                 _lobbyMatchFormat = config.LobbyMatchFormat;
-                try { _lobbyMatchText = string.Format(_lobbyMatchFormat, MatchSetup.CurrentMap(config).DisplayName, MatchSetup.CurrentDifficulty(config).DisplayName); }
+                try { _lobbyMatchText = string.Format(_lobbyMatchFormat, MatchSetup.CurrentDifficulty(config).DisplayName); }
                 catch (System.FormatException) { _lobbyMatchText = _lobbyMatchFormat; }
             }
             return _lobbyMatchText;
         }
 
-        // Story 026: the How to Play lines with {0} replaced by the wave count of the Free Play set. Cached, so OnGUI does not format strings every frame.
+        // Story 050: the How to Play lines with {0} replaced by the number of levels of a run. Cached, so OnGUI does not format strings every frame.
         private string[] HowToPlayLines(GameConfig config)
         {
             var source = config.HowToPlayLines ?? new string[0];
-            int waves = LastWave.Enemies.WavePlanner.WaveCount(config, MatchSetup.CurrentMap(config));
-            if (_howToPlayLines != null && waves == _howToPlayWaves && source == _howToPlaySource) return _howToPlayLines;
-            _howToPlayWaves = waves;
+            int levels = config.TotalLevels;
+            if (_howToPlayLines != null && levels == _howToPlayLevels && source == _howToPlaySource) return _howToPlayLines;
+            _howToPlayLevels = levels;
             _howToPlaySource = source;
             _howToPlayLines = new string[source.Length];
             for (int i = 0; i < source.Length; i++)
             {
                 // A line with no placeholder is kept as written; a malformed one is shown raw rather than throwing in OnGUI.
-                try { _howToPlayLines[i] = string.Format(source[i] ?? string.Empty, waves); }
+                try { _howToPlayLines[i] = string.Format(source[i] ?? string.Empty, levels); }
                 catch (System.FormatException) { _howToPlayLines[i] = source[i]; }
             }
             return _howToPlayLines;

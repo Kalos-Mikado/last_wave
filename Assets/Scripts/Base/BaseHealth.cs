@@ -197,6 +197,18 @@ namespace LastWave.Base
         }
 
         /// <summary>
+        /// Server only (story 050): restores a fraction of the wall's maximum health (at a map change), clamped to <see cref="MaxHealth"/>.
+        /// A destroyed wall stays destroyed. Ignored (with a warning) on a client and while the game is over.
+        /// </summary>
+        /// <param name="fraction">0 to 1 of the maximum health.</param>
+        public void ServerHeal(float fraction)
+        {
+            if (!IsServerRunning("BaseHealth.ServerHeal")) return;
+            if (_health <= 0f || fraction <= 0f || Flow.GameOutcome.IsOver) return;
+            SetServerHealth(Mathf.Min(_config.BaseMaxHealth, _health + _config.BaseMaxHealth * fraction));
+        }
+
+        /// <summary>
         /// Server only (story 007): a new game. Health back to full and the destroyed flag cleared on every machine
         /// (through the usual state message). Ignored (with a warning) on a client.
         /// </summary>
