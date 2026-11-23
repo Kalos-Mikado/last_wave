@@ -400,8 +400,14 @@ namespace LastWave.Enemies
             Vector2 here = _body.position;
             float bestSqr = _special.PlayerRange * _special.PlayerRange;
             bool found = false;
+            var taunter = FindTauntingPlayer(here, _special.PlayerRange); // story 038: a Guardian in range is spat at first
+            if (taunter != null)
+            {
+                _spitPoint = taunter.transform.position;
+                found = true;
+            }
             var players = PlayerLife.All;
-            for (int i = 0; i < players.Count; i++)
+            for (int i = 0; i < players.Count && !found; i++)
             {
                 var life = players[i];
                 if (life == null || !life.IsStanding || !IsChaseable(life)) continue;
@@ -859,6 +865,14 @@ namespace LastWave.Enemies
             var config = GameConfig.Instance;
             Vector2 here = _body.position;
 
+            // Story 038: a taunting player (Guardian) within TauntRange beats whoever is chased or in sight.
+            var taunter = FindTauntingPlayer(here, config.TauntRange);
+            if (taunter != null)
+            {
+                if (_chased != taunter) SetChased(taunter);
+                return;
+            }
+
             if (_chased != null)
             {
                 float giveUp = config.EnemyGiveUpRange;
@@ -879,6 +893,28 @@ namespace LastWave.Enemies
                 bestSqr = sqr;
                 SetChased(life);
             }
+        }
+
+
+        // Story 038, server: the nearest standing, chaseable player whose role taunts (Guardian) within range of here, or null.
+        // Enemies prefer such a player over any other. No allocation.
+        private static PlayerLife FindTauntingPlayer(Vector2 here, float range)
+        {
+            var players = PlayerLife.All;
+            PlayerLife best = null;
+            float bestSqr = range * range;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var life = players[i];
+                if (life == null || !life.IsStanding || !IsChaseable(life)) continue;
+                var role = LastWave.Network.CharacterSelection.RoleOf(life.OwnerClientId);
+                if (role == null || !role.Taunts) continue;
+                float sqr = ((Vector2)life.transform.position - here).sqrMagnitude;
+                if (sqr > bestSqr) continue;
+                bestSqr = sqr;
+                best = life;
+            }
+            return best;
         }
 
         // A player with no enabled body collider cannot be touched, so the contact stop could never trigger.

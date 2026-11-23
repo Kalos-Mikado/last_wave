@@ -61,6 +61,32 @@ namespace LastWave.Network
         /// </summary>
         public static event Action PicksChanged;
 
+        /// <summary>
+        /// Story 038 test aid (<c>--character 1-4</c>, set by ScreenshotOnArg): the character index (0-3) the host picks and confirms
+        /// as soon as the selection spawns; -1 = off. Ignored outside the Editor and Development builds.
+        /// </summary>
+        public static int DebugHostCharacter = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            PicksChanged = null;
+            DebugHostCharacter = -1;
+        }
+
+        /// <summary>
+        /// Story 038: the role of <paramref name="clientId"/>, from their CONFIRMED character only (the picks are synced, so every
+        /// machine answers the same). Null without a confirmed pick (no role bonus) or without a role entry.
+        /// </summary>
+        /// <param name="clientId">Network client id.</param>
+        public static RoleDefinition RoleOf(ulong clientId)
+        {
+            var selection = Instance;
+            if (selection == null || !selection.IsReady(clientId)) return null;
+            return GameConfig.Instance.RoleFor(selection.IndexFor(clientId));
+        }
+
         /// <summary>Number of locked (confirmed) characters.</summary>
         public int LockedCount
         {
@@ -88,6 +114,10 @@ namespace LastWave.Network
             {
                 NetworkManager.OnClientDisconnectCallback += HandleClientDisconnected;
                 NetworkManager.OnClientConnectedCallback += HandleClientConnected;
+                int forced = DebugHostCharacter;
+                var characters = GameConfig.Instance.Characters;
+                if (characters != null && forced >= 0 && forced < characters.Length)
+                    ServerSet(NetworkManager.ServerClientId, forced, true); // story 038 test aid: host picked and confirmed
             }
             PicksChanged?.Invoke();
         }

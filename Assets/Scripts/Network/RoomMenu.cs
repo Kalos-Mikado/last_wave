@@ -268,6 +268,16 @@ namespace LastWave.Network
                 bool othersHold = selection != null ? HeldByOthers(selection, i, me) : i < 2;
                 bool clickable = !mine && !locked && !meReady;
                 if (repaint) DrawCharacterCard(rect, i, characters[i], mine, locked && lockOwner != me, locked, othersHold, config);
+                var role = config.RoleFor(i); // story 038: role name and short description under the card, texts from config
+                if (repaint && role != null)
+                {
+                    float roleY = rect.yMax + config.CharacterRoleGap * s;
+                    float nameH = config.CharacterRoleNameFontSize * 1.5f * s;
+                    UiSkin.Label(new Rect(rect.x, roleY, rect.width, nameH), role.RoleName,
+                        config.CharacterRoleNameFontSize, TextAnchor.MiddleCenter, config.CharacterRoleNameColor, FontStyle.Bold);
+                    UiSkin.Label(new Rect(rect.x, roleY + nameH, rect.width, Mathf.Max(0f, config.CharacterRoleHeight * s - nameH)), role.Description,
+                        config.CharacterRoleDescriptionFontSize, TextAnchor.UpperCenter, config.UiTextColor);
+                }
                 // Invisible button on top receives the click; the server decides (and enforces the same rules).
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && clickable && selection != null) selection.RequestChoose(i);
             }

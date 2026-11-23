@@ -52,6 +52,9 @@ public class ScreenshotOnArg : MonoBehaviour
         // Story 049: --place turret,barricade,mine,heal puts those slot defences in slots 0..n, free, when the host starts (names: turret,
         // barricade, mine, heal; unknown names are skipped). Use --cash n and --rest to buy through the shop instead.
         ReadPlaceArg();
+        // Story 038: --character <1-4> makes the host pick and confirm that character (1 Olive Medic, 2 Desert Mechanic, 3 Slate Gunner,
+        // 4 Graphite Guardian) as soon as its session starts. Give it to the host. Absent in a normal run.
+        if (int.TryParse(Arg("--character"), out int character) && character >= 1) LastWave.Network.CharacterSelection.DebugHostCharacter = character - 1;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

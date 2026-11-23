@@ -70,6 +70,50 @@ namespace LastWave.Player
         private WaveManager _waves;       // server: the one whose OnWaveCleared we listen to (story 011)
         private float _sinceDamage;       // server: seconds since this player last took damage
         private float _regenAccumulator;  // server: fractional regen health carried between frames
+
+        // ---- Story 038: role effects on health (design/game-brief.md Feature 38) ----
+        private int _lastMax = -1;                                                  // server: max health last seen, to follow role changes
+        private readonly System.Collections.Generic.Dictionary<PlayerHealth, float> _auraBank =
+            new System.Collections.Generic.Dictionary<PlayerHealth, float>();       // server: fractional aura heal per friend
+
+        // Server: a confirmed or cancelled character changes max health (Guardian). A player at full health stays full when the
+        // max rises; health above a lowered max is clamped.
+        private void ServerFollowMaxHealth()
+        {
+            int max = MaxHealth;
+            if (_lastMax < 0) { _lastMax = max; return; }
+            if (max == _lastMax) return;
+            bool wasFull = _health.Value >= _lastMax;
+            _lastMax = max;
+            if (wasFull || _health.Value > max) ServerSetHealth(wasFull ? max : Mathf.Min(_health.Value, max));
+        }
+
+        // Server: the Medic's aura heals other standing players (the owner too when the role says so) inside HealRadius, HealPerSecond each.
+        private void ServerTickAura()
+        {
+            var role = LastWave.Network.CharacterSelection.RoleOf(OwnerClientId);
+            if (role == null || role.HealPerSecond <= 0f || role.HealRadius <= 0f || !IsStanding || GameOutcome.IsOver)
+            {
+                if (_auraBank.Count > 0) _auraBank.Clear();
+                return;
+            }
+            float sqr = role.HealRadius * role.HealRadius;
+            var players = PlayerLife.All;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var life = players[i];
+                if (life == null || !life.IsStanding || life.Health == null) continue;
+                var target = life.Health;
+                if (target == this && !role.HealsSelf) continue;
+                if (((Vector2)life.transform.position - (Vector2)transform.position).sqrMagnitude > sqr) continue;
+                if (target.Health >= target.MaxHealth) { _auraBank.Remove(target); continue; }
+                _auraBank.TryGetValue(target, out float bank);
+                bank += role.HealPerSecond * Time.deltaTime;
+                int whole = Mathf.FloorToInt(bank);
+                if (whole > 0) { target.ServerSetHealth(target.Health + whole); bank -= whole; }
+                _auraBank[target] = bank;
+            }
+        }
         private PlayerRepair _repair;
         private float _lastRegenRise = float.NegativeInfinity; // every machine: when health last rose like a regen tick (story 017)
 
@@ -204,7 +248,9 @@ namespace LastWave.Player
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            ServerFollowMaxHealth();
             ServerTickRegen();
+            ServerTickAura();
 
             if (!Debug.isDebugBuild || !IsOwner) return;
             var keyboard = Keyboard.current;

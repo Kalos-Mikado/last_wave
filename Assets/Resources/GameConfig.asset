@@ -258,6 +258,53 @@ MonoBehaviour:
     BodySheet: {fileID: 2800000, guid: 59477e02145dc764985a7c6396e0261d, type: 3}
     ArmTexture: {fileID: 2800000, guid: d25073cfa1c068a4699dd0c794fb6748, type: 3}
     SheetB: {fileID: 2800000, guid: 714de08ae6503f544a8fc4d68af6658f, type: 3}
+  Roles:
+  - RoleName: Medic
+    Description: Revives faster and slowly heals friends nearby.
+    ReviveSpeedMultiplier: 1.5
+    HealPerSecond: 3
+    HealRadius: 2.5
+    HealsSelf: 0
+    RepairSpeedMultiplier: 1
+    BulletDamageMultiplier: 1
+    MaxHealthMultiplier: 1
+    Taunts: 0
+  - RoleName: Mechanic
+    Description: Repairs the wall and defences faster.
+    ReviveSpeedMultiplier: 1
+    HealPerSecond: 0
+    HealRadius: 0
+    HealsSelf: 0
+    RepairSpeedMultiplier: 1.5
+    BulletDamageMultiplier: 1
+    MaxHealthMultiplier: 1
+    Taunts: 0
+  - RoleName: Gunner
+    Description: Bullets hit harder.
+    ReviveSpeedMultiplier: 1
+    HealPerSecond: 0
+    HealRadius: 0
+    HealsSelf: 0
+    RepairSpeedMultiplier: 1
+    BulletDamageMultiplier: 1.4
+    MaxHealthMultiplier: 1
+    Taunts: 0
+  - RoleName: Guardian
+    Description: Thick health. Enemies go for him first.
+    ReviveSpeedMultiplier: 1
+    HealPerSecond: 0
+    HealRadius: 0
+    HealsSelf: 0
+    RepairSpeedMultiplier: 1
+    BulletDamageMultiplier: 1
+    MaxHealthMultiplier: 1.5
+    Taunts: 1
+  TauntRange: 5
+  CharacterRoleHeight: 120
+  CharacterRoleGap: 6
+  CharacterRoleNameFontSize: 22
+  CharacterRoleDescriptionFontSize: 17
+  CharacterRoleNameColor: {r: 1, g: 0.85, b: 0.4, a: 1}
   CharacterSelectPosition: {x: 580, y: 290}
   CharacterSelectCardSize: {x: 180, y: 276}
   CharacterSelectCardGap: 16

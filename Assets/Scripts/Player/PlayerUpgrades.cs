@@ -166,14 +166,14 @@ namespace LastWave.Player
         /// <param name="kind">The upgrade.</param>
         public int GetLevel(UpgradeKind kind) => UpgradeRules.GetLevel(_levels.Value, kind);
 
-        /// <summary>Bullet damage: config damage times the damage multiplier, rounded (at least 1 when the config damage is above 0).</summary>
+        /// <summary>Bullet damage: config damage times the damage multiplier, times the role multiplier (story 038), rounded (at least 1 when the config damage is above 0).</summary>
         public int BulletDamage
         {
             get
             {
                 int baseDamage = Config.BulletDamage;
                 if (baseDamage <= 0) return baseDamage;
-                return Mathf.Max(1, Mathf.RoundToInt(baseDamage * Multiplier(UpgradeKind.Damage)));
+                return Mathf.Max(1, Mathf.RoundToInt(baseDamage * Multiplier(UpgradeKind.Damage) * RoleOrDefault.BulletDamageMultiplier));
             }
         }
 
@@ -183,14 +183,21 @@ namespace LastWave.Player
         /// <summary>Walking speed in world units per second: config speed times the move speed multiplier.</summary>
         public float MoveSpeed => Config.MoveSpeed * Multiplier(UpgradeKind.MoveSpeed);
 
-        /// <summary>Max health in whole points: config max health plus the flat bonus.</summary>
-        public int MaxHealth => Config.MaxPlayerHealth + MaxHealthBonus;
+        /// <summary>Max health in whole points: config max health plus the flat bonus, times the role multiplier (story 038).</summary>
+        public int MaxHealth => Mathf.Max(1, Mathf.RoundToInt((Config.MaxPlayerHealth + MaxHealthBonus) * RoleOrDefault.MaxHealthMultiplier));
 
-        /// <summary>Base repair per second this player contributes: config rate times the repair speed multiplier.</summary>
-        public float RepairPerSecond => Config.RepairPerSecond * Multiplier(UpgradeKind.RepairSpeed);
+        /// <summary>Base repair per second this player contributes: config rate times the repair speed multiplier and the role multiplier (story 038).</summary>
+        public float RepairPerSecond => Config.RepairPerSecond * Multiplier(UpgradeKind.RepairSpeed) * RoleOrDefault.RepairSpeedMultiplier;
 
-        /// <summary>How much faster than normal this player revives a friend (1 = normal). Applied to the time they hold the key.</summary>
-        public float ReviveSpeedMultiplier => Multiplier(UpgradeKind.ReviveSpeed);
+        /// <summary>How much faster than normal this player revives a friend (1 = normal; upgrade and role multipliers). Applied to the time they hold the key.</summary>
+        public float ReviveSpeedMultiplier => Multiplier(UpgradeKind.ReviveSpeed) * RoleOrDefault.ReviveSpeedMultiplier;
+
+        /// <summary>Story 038: this player's role (from their confirmed character; same on every machine), or null for none.</summary>
+        public RoleDefinition Role => LastWave.Network.CharacterSelection.RoleOf(OwnerClientId);
+
+        // No role = a role with every multiplier 1.
+        private RoleDefinition RoleOrDefault => Role ?? NoRole;
+        private static readonly RoleDefinition NoRole = new RoleDefinition();
 
         private GameConfig Config => _config != null ? _config : (_config = GameConfig.Instance);
 

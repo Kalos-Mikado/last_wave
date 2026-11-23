@@ -473,6 +473,54 @@ namespace LastWave.Config
     }
 
     /// <summary>
+    /// Story 038 (<c>design/game-brief.md</c> Feature 38): the role a character colour gives its player. One entry per
+    /// <see cref="GameConfig.Characters"/> entry, same order (<see cref="GameConfig.Roles"/>). A multiplier of 1 or a rate of 0 means "no effect".
+    /// </summary>
+    [System.Serializable]
+    public sealed class RoleDefinition
+    {
+        /// <summary>Role name shown on the character select screen, e.g. "Medic".</summary>
+        public string RoleName = "";
+
+        /// <summary>Short description shown under the role name.</summary>
+        public string Description = "";
+
+        /// <summary>Multiplier on the speed of reviving a friend; stacks with the revive speed upgrade.</summary>
+        [Min(0.1f)] public float ReviveSpeedMultiplier = 1f;
+
+        /// <summary>Health per second given to other standing players within <see cref="HealRadius"/>. 0 = no aura.</summary>
+        [Min(0f)] public float HealPerSecond = 0f;
+
+        /// <summary>Radius of the heal aura in world units, measured from the role owner.</summary>
+        [Min(0f)] public float HealRadius = 0f;
+
+        /// <summary>True when the aura also heals its owner.</summary>
+        public bool HealsSelf = false;
+
+        /// <summary>Multiplier on the repair rate (wall and slot defences); stacks with the repair speed upgrade.</summary>
+        [Min(0.1f)] public float RepairSpeedMultiplier = 1f;
+
+        /// <summary>Multiplier on bullet damage; stacks with the damage upgrade.</summary>
+        [Min(0.1f)] public float BulletDamageMultiplier = 1f;
+
+        /// <summary>Multiplier on max health; stacks with the max health upgrade (applied to the total).</summary>
+        [Min(0.1f)] public float MaxHealthMultiplier = 1f;
+
+        /// <summary>True when enemies prefer this player as their chase target (within <see cref="GameConfig.TauntRange"/>).</summary>
+        public bool Taunts = false;
+
+        /// <summary>Creates a role with the given texts and no effects (set the fields you need).</summary>
+        public RoleDefinition(string roleName, string description)
+        {
+            RoleName = roleName;
+            Description = description;
+        }
+
+        /// <summary>For Unity serialization.</summary>
+        public RoleDefinition() { }
+    }
+
+    /// <summary>
     /// Every tunable value for the room and the placeholder player, in one asset.
     /// The asset lives at <c>Assets/Resources/GameConfig.asset</c> and is created by
     /// <c>LastWave.EditorTools.LastWaveSetup.Run</c>.
@@ -1028,6 +1076,44 @@ namespace LastWave.Config
             new CharacterDefinition("Slate", "slate"),
             new CharacterDefinition("Graphite", "graphite"),
         };
+
+        /// <summary>
+        /// Story 038: the role of each character colour, same order as <see cref="Characters"/> (Olive Medic, Desert Mechanic,
+        /// Slate Gunner, Graphite Guardian). The role follows the player's CONFIRMED character; without one there is no role.
+        /// </summary>
+        public RoleDefinition[] Roles =
+        {
+            new RoleDefinition("Medic", "Revives faster and slowly heals friends nearby.") { ReviveSpeedMultiplier = 1.5f, HealPerSecond = 3f, HealRadius = 2.5f },
+            new RoleDefinition("Mechanic", "Repairs the wall and defences faster.") { RepairSpeedMultiplier = 1.5f },
+            new RoleDefinition("Gunner", "Bullets hit harder.") { BulletDamageMultiplier = 1.4f },
+            new RoleDefinition("Guardian", "Thick health. Enemies go for him first.") { MaxHealthMultiplier = 1.5f, Taunts = true },
+        };
+
+        /// <summary>Story 038: how close (world units) a taunting role must be to an enemy for the enemy to prefer it over other players. May be larger than the sight range.</summary>
+        [Min(0f)] public float TauntRange = 5f;
+
+        /// <summary>Story 038: the role of character <paramref name="characterIndex"/>, or null for none / out of range.</summary>
+        /// <param name="characterIndex">Index into <see cref="Characters"/>; negative = none.</param>
+        public RoleDefinition RoleFor(int characterIndex)
+        {
+            if (Roles == null || characterIndex < 0 || characterIndex >= Roles.Length) return null;
+            return Roles[characterIndex];
+        }
+
+        /// <summary>Story 038: height in reference pixels of the role text block under each character card.</summary>
+        [Min(0f)] public float CharacterRoleHeight = 120f;
+
+        /// <summary>Story 038: gap in reference pixels between a card and its role text.</summary>
+        [Min(0f)] public float CharacterRoleGap = 6f;
+
+        /// <summary>Story 038: font size of the role name on the select screen.</summary>
+        [Min(8)] public int CharacterRoleNameFontSize = 22;
+
+        /// <summary>Story 038: font size of the role description on the select screen.</summary>
+        [Min(8)] public int CharacterRoleDescriptionFontSize = 17;
+
+        /// <summary>Story 038: colour of the role name on the select screen.</summary>
+        public Color CharacterRoleNameColor = new Color(1f, 0.85f, 0.4f, 1f);
 
         /// <summary>Story 023: top-left of the character-select title in reference pixels (see <see cref="UiReferenceHeight"/>); the cards sit under it, to the right of the lobby panel.</summary>
         public Vector2 CharacterSelectPosition = new Vector2(580f, 290f);
