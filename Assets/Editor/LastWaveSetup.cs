@@ -2,7 +2,6 @@ using System.IO;
 using System.Reflection;
 using LastWave.Base;
 using LastWave.Config;
-using LastWave.Defences;
 using LastWave.Enemies;
 using LastWave.Flow;
 using LastWave.Map;
@@ -48,9 +47,6 @@ namespace LastWave.EditorTools
         private const string EnemyBossSheetPath = "Assets/Art/Enemies/Map1/boss.png";         // story 014
         private const string AcidPrefabPath = "Assets/Prefabs/Acid.prefab";                   // story 031
         private const string AcidTexturePath = "Assets/Art/Enemies/Map1/acid.png";            // story 031: one glob, head right
-        private const string DefencePrefabPath = "Assets/Prefabs/Defence.prefab";               // story 049
-        private const string DefenceArtFolder = "Assets/Art/Defences/";                       // story 049: turret-base, turret-gun, barricade, mine, heal-station, fx-explosion, fx-heal
-        private static GameObject _defencePrefab;                                             // story 049: set in Run for BuildScene (DefenceManager needs it)
         private const string PickupPrefabPath = "Assets/Prefabs/Pickup.prefab";                 // story 043
         private const string PickupArtFolder = "Assets/Art/Items/";                           // story 043: drop the three pictures here (names below), then run Build Scenes and Prefabs
         private static readonly string[] PickupArtFiles = { "pickup-medkit.png", "pickup-power.png", "pickup-repair.png" }; // story 043: medkit, power box, repair part
@@ -126,8 +122,6 @@ namespace LastWave.EditorTools
             EnsureReadable(AcidTexturePath); // story 031
             var acidPrefab = BuildAcidPrefab(material);
             RegisterNetworkPrefab(acidPrefab);
-            _defencePrefab = BuildDefencePrefab(material, bulletPrefab); // story 049: one NetworkObject prefab for the four slot defences
-            RegisterNetworkPrefab(_defencePrefab);
             _pickupPrefab = BuildPickupPrefab(material); // story 043: one NetworkObject prefab for the three drops
             RegisterNetworkPrefab(_pickupPrefab);
             var enemyPrefab = BuildEnemyPrefab(material, acidPrefab);
@@ -154,7 +148,6 @@ namespace LastWave.EditorTools
             AssertPrefabHash(PlayerPrefabPath);
             AssertPrefabHash(BulletPrefabPath);
             AssertPrefabHash(AcidPrefabPath);
-            AssertPrefabHash(DefencePrefabPath);
             AssertPrefabHash(PickupPrefabPath);
             AssertPrefabHash(EnemyPrefabPath);
             AssertPrefabHash(CharacterSelectionPrefabPath);
@@ -787,35 +780,7 @@ namespace LastWave.EditorTools
             return texture;
         }
 
-        // Story 049: the slot defence, built like the acid: one prefab (NetworkObject + Defence + a trigger box) for all four kinds; the
-        // kind, slot and health are NetworkVariables, the pictures are built at spawn from the textures set here and the sizes from config.
-        // A picture that is missing is left empty (the defence then draws a coloured square), with a warning.
-        private static GameObject BuildDefencePrefab(Material material, GameObject bulletPrefab)
-        {
-            var defence = new GameObject("Defence");
-            var box = defence.AddComponent<BoxCollider2D>();
-            box.isTrigger = true; // size and offset are set from config at spawn
-            defence.AddComponent<NetworkObject>();
-            var script = defence.AddComponent<Defence>();
-            var serialized = new SerializedObject(script);
-            serialized.FindProperty("_material").objectReferenceValue = material;
-            serialized.FindProperty("_bulletPrefab").objectReferenceValue = bulletPrefab.GetComponent<Bullet>();
-            foreach (var (field, file) in new[]
-            {
-                ("_turretBaseTexture", "turret-base.png"), ("_turretGunTexture", "turret-gun.png"), ("_barricadeTexture", "barricade.png"),
-                ("_mineTexture", "mine.png"), ("_healStationTexture", "heal-station.png"), ("_explosionTexture", "fx-explosion.png"),
-                ("_healFxTexture", "fx-heal.png"),
-            })
-            {
-                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(DefenceArtFolder + file);
-                if (texture == null) Debug.LogWarning($"LastWaveSetup: {DefenceArtFolder}{file} not found; that defence picture falls back to a coloured square.");
-                serialized.FindProperty(field).objectReferenceValue = texture;
-            }
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return SaveNetworkPrefab(defence, DefencePrefabPath);
-        }
-
-        // Story 043: the drop, built like the defence: NetworkObject + Pickup, no collider (the server measures the distance to players).
+        // Story 043: the drop, built like the acid: NetworkObject + Pickup, no collider (the server measures the distance to players).
         // The look is built at spawn from the textures set here; a missing picture stays empty (tinted square with an icon, with a warning).
         private static GameObject BuildPickupPrefab(Material material)
         {
@@ -1014,6 +979,13 @@ namespace LastWave.EditorTools
                 list = ScriptableObject.CreateInstance<NetworkPrefabsList>();
                 AssetDatabase.CreateAsset(list, DefaultPrefabListPath);
             }
+            // Story 051: drop entries whose prefab no longer exists (a deleted prefab), so the list never holds a missing reference.
+            for (int i = list.PrefabList.Count - 1; i >= 0; i--)
+            {
+                if (list.PrefabList[i].Prefab != null) continue;
+                list.Remove(list.PrefabList[i]);
+                EditorUtility.SetDirty(list);
+            }
             if (!list.Contains(prefab))
             {
                 list.Add(new NetworkPrefab { Prefab = prefab });
@@ -1130,18 +1102,6 @@ namespace LastWave.EditorTools
 
                 // Story 012: the upgrade cards shown during a wave rest (scene object, no NetworkObject).
                 new GameObject("UpgradeCards").AddComponent<UpgradeCards>();
-
-                // Story 042: the team's shared cash (HUD plate, shop rules, turrets) and the team shop panel shown during the rest
-                // (scene objects, no NetworkObject: state travels in named messages like BaseHealth and WaveManager).
-                new GameObject("TeamCash").AddComponent<TeamCash>();
-                new GameObject("TeamShop").AddComponent<TeamShop>();
-
-                // Story 049: the slots in front of the wall, the buying flow and selling (scene object, no NetworkObject); it spawns the
-                // registered Defence prefab on the server.
-                var defenceManager = new GameObject("DefenceManager").AddComponent<DefenceManager>();
-                var defenceSerialized = new SerializedObject(defenceManager);
-                defenceSerialized.FindProperty("_defencePrefab").objectReferenceValue = _defencePrefab;
-                defenceSerialized.ApplyModifiedPropertiesWithoutUndo();
 
                 // Story 043: the drop manager (rolls drops on the server, draws the pickup popups); it spawns the registered Pickup prefab.
                 var pickupDrops = new GameObject("PickupDrops").AddComponent<LastWave.Items.PickupDrops>();

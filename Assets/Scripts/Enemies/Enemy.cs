@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using LastWave.Base;
 using LastWave.Config;
-using LastWave.Defences;
 using LastWave.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -59,21 +58,17 @@ namespace LastWave.Enemies
         private float _stunUntil;
         private float _nextSpit;
         private bool _exploded;
-        private bool _suicide;           // server: a Bomber that set itself off (no kill reward, story 042)
+        private bool _suicide;           // server: a Bomber that set itself off (no drop, story 043)
         private bool _spitHasTarget;     // Spitter: a target was found in the last physics step
         private Vector2 _spitPoint;      // Spitter: where it aims (the player's centre, or the base's nearest point)
         private float _spitDistance;     // Spitter: distance from here to _spitPoint
         private static readonly List<Enemy> ExplosionBuffer = new List<Enemy>(); // enemies in reach of a blast (the list changes while they die)
-        private static readonly List<Enemy> AreaBuffer = new List<Enemy>();      // story 049: the same for a mine's blast (separate: a Bomber killed by it uses ExplosionBuffer)
-        private readonly Dictionary<Defence, float> _defenceNextHit = new Dictionary<Defence, float>(); // story 049, server: next hit time per touched defence
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             ServerEnemies.Clear(); // domain reload is off in the editor
             SpawnedList.Clear();
             ExplosionBuffer.Clear();
-            AreaBuffer.Clear();
             PendingBlasts.Clear();
             _blasting = false;
             ServerEnemyKilled = null;
@@ -118,16 +113,6 @@ namespace LastWave.Enemies
         public int FaceOverride => _face.Value;
         private bool _died;         // every machine: set by DiedRpc (and by the server) just before the despawn of a kill
 
-        /// <summary>Story 049: the centre of this enemy's hitbox in world space (where a turret aims); its position when it has no hitbox.</summary>
-        public Vector2 AimPoint
-        {
-            get
-            {
-                if (_collider == null) _collider = GetComponent<Collider2D>();
-                return _collider != null ? (Vector2)_collider.bounds.center : (Vector2)transform.position;
-            }
-        }
-
         /// <summary>Health left on the server; 0 on a client (use <see cref="ShownHealth"/> for a boss).</summary>
         public int Health => _health;
 
@@ -137,7 +122,7 @@ namespace LastWave.Enemies
         /// <summary>
         /// Story 042, server only: raised for every enemy that is KILLED (health reached 0), just before it despawns. Not raised for
         /// a despawn without a kill (escorts after the boss, map change, game over) nor for a Bomber that blew itself up at the
-        /// wall or on a player. <c>TeamCash</c> pays the kill reward from it.
+        /// wall or on a player. <c>PickupDrops</c> rolls a drop from it.
         /// </summary>
         public static event Action<Enemy> ServerEnemyKilled;
 
@@ -242,7 +227,6 @@ namespace LastWave.Enemies
             _suicide = false;
             _spitHasTarget = false;
             _nextSpit = Time.time + (_special != null ? _special.SpitInterval : 0f);
-            _defenceNextHit.Clear();
             SetChased(null);
             _attackUntil = 0f;
             _playerDamage =playerDamage >= 0 ? playerDamage : config.EnemyPlayerDamage;
@@ -270,7 +254,7 @@ namespace LastWave.Enemies
             TakeDamageFrom(amount, NoShooter);
         }
 
-        /// <summary>Story 041: shooter id meaning "not a player" (turret, mine, blast): such damage and kills are credited to nobody.</summary>
+        /// <summary>Story 041: shooter id meaning "not a player" (blast): such damage and kills are credited to nobody.</summary>
         public const ulong NoShooter = ulong.MaxValue;
 
         /// <summary>Story 041, server: client id of whoever dealt the latest damage (the killing blow when it died), or <see cref="NoShooter"/>.</summary>
@@ -311,7 +295,7 @@ namespace LastWave.Enemies
         /// </summary>
         /// <param name="amount">Points of damage, positive.</param>
         /// <param name="bulletDirection">The bullet's direction of flight.</param>
-        /// <param name="shooterClientId">Story 041: client id of the player who fired (credited with the damage and a kill); <see cref="NoShooter"/> for a turret.</param>
+        /// <param name="shooterClientId">Story 041: client id of the player who fired (credited with the damage and a kill); <see cref="NoShooter"/>.</param>
         public void TakeBulletDamage(int amount, Vector2 bulletDirection, ulong shooterClientId = NoShooter)
         {
             if (Kind == EnemyKind.Brute && _special != null && Vector2.Dot(bulletDirection, Heading()) < 0f)
@@ -341,7 +325,7 @@ namespace LastWave.Enemies
         {
             if (!IsSpawned) return;
             OnDied?.Invoke(this);
-            if (!_suicide) ServerEnemyKilled?.Invoke(this); // story 042: only real kills pay cash
+            if (!_suicide) ServerEnemyKilled?.Invoke(this); // only real kills drop things
             // Story 014: tell every machine this is a kill BEFORE the despawn (RPC and despawn travel in order), so each
             // machine can play the death animation as a local effect. A despawn without this call (end of game,
             // scene cleanup) plays nothing.
@@ -384,7 +368,6 @@ namespace LastWave.Enemies
 
             HitBase(atBase && _chased == null); // the base is not hit while chasing
             if (!_attackedBase) HitPlayers();
-            if (!_attackedBase) HitDefences(); // story 049
             if (Kind == EnemyKind.Spitter) Spit();
             SyncAttackFlag();
         }
@@ -517,49 +500,6 @@ namespace LastWave.Enemies
             return Mathf.Max(1, Mathf.RoundToInt(fullDamage * fraction));
         }
 
-        /// <summary>
-        /// Story 049, server only: area damage to every enemy whose hitbox comes within <paramref name="radius"/> of <paramref name="centre"/>
-        /// (a mine's blast). Same rules as the Bomber's blast: damage falls linearly from <paramref name="damage"/> at the centre to
-        /// <paramref name="edgeFraction"/> of it at the radius (never below 1 inside), kills pay cash, and a Bomber killed by it
-        /// explodes after the blast has finished. Ignored on a client.
-        /// </summary>
-        /// <param name="centre">Blast centre, world units.</param>
-        /// <param name="radius">Blast radius, world units.</param>
-        /// <param name="damage">Damage at the centre.</param>
-        /// <param name="edgeFraction">Share of the damage at the edge, 0 to 1.</param>
-        public static void ServerAreaDamage(Vector2 centre, float radius, int damage, float edgeFraction)
-        {
-            if (_blasting || damage <= 0 || radius <= 0f) return;
-            _blasting = true;
-            try
-            {
-                AreaBuffer.Clear();
-                AreaBuffer.AddRange(ServerEnemies); // copy: each kill removes the enemy from ServerEnemies
-                for (int i = 0; i < AreaBuffer.Count; i++)
-                {
-                    var other = AreaBuffer[i];
-                    if (other == null || !other.IsSpawned || other._health <= 0 || other._collider == null || !other._collider.enabled) continue;
-                    float distance = (other._collider.ClosestPoint(centre) - centre).magnitude;
-                    if (distance > radius) continue;
-                    float fraction = Mathf.Lerp(1f, edgeFraction, Mathf.Clamp01(distance / radius));
-                    other.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(damage * fraction)));
-                }
-                AreaBuffer.Clear();
-                for (int i = 0; i < PendingBlasts.Count; i++)
-                {
-                    var queued = PendingBlasts[i];
-                    if (queued == null || !queued.IsSpawned) continue;
-                    queued.Blast();
-                    queued.Kill();
-                }
-            }
-            finally
-            {
-                PendingBlasts.Clear();
-                _blasting = false;
-            }
-        }
-
         // Story 031, server: a Charger that touches a player standing in front of it (in its heading) shoves that player back
         // along the heading and stands stunned. One that touches a player from behind or the side just stops like any enemy.
         private void TryRam(PlayerLife life, Vector2 heading)
@@ -614,62 +554,7 @@ namespace LastWave.Enemies
             }
             // Story 031: a Charger that just rammed a player stands stunned.
             if (Kind == EnemyKind.Charger && Time.time < _stunUntil) velocity = Vector2.zero;
-            _body.linearVelocity = KeepOutOfDefences(KeepOutOfBase(KeepOutOfEnemies(velocity)));
-        }
-
-        // Story 049, server: a slot turret or barricade is solid for enemies (they are kinematic, so this is by code, like KeepOutOfBase):
-        // the part of the move heading into a defence the hitbox touches is dropped, so the enemy stops at it or slides along it; one
-        // already overlapping is pushed out. An enemy that reached the wall (_attackedBase) ignores defences, as it ignores players.
-        private Vector2 KeepOutOfDefences(Vector2 velocity)
-        {
-            if (_attackedBase || _collider == null || !_collider.enabled) return velocity;
-            float range = GameConfig.Instance.EnemyContactRange;
-            var blockers = Defence.Blocking;
-            for (int i = 0; i < blockers.Count; i++)
-            {
-                var defence = blockers[i];
-                var box = defence != null ? defence.Collider : null;
-                if (box == null || !box.enabled || !defence.IsSpawned) continue;
-                ColliderDistance2D gap = _collider.Distance(box);
-                if (!gap.isValid || gap.distance > range) continue;
-                Vector2 outward = gap.distance > 0.001f ? gap.pointA - gap.pointB : _body.position - (Vector2)box.bounds.center;
-                if (outward.sqrMagnitude < 1e-6f) outward = Vector2.right;
-                outward.Normalize();
-                float into = Vector2.Dot(velocity, outward);
-                if (into < 0f) velocity -= into * outward;
-                if (gap.distance < 0f) velocity += outward * _speed;
-            }
-            return velocity;
-        }
-
-        // Story 049, server: an enemy touching a slot turret or barricade hits it once per EnemyPlayerHitInterval for its own player
-        // damage (own timer per defence, first hit one interval after contact starts, like HitPlayers).
-        private void HitDefences()
-        {
-            if (_collider == null || !_collider.enabled) return;
-            var config = GameConfig.Instance;
-            float now = Time.time;
-            var blockers = Defence.Blocking;
-            for (int i = 0; i < blockers.Count; i++)
-            {
-                var defence = blockers[i];
-                var box = defence != null ? defence.Collider : null;
-                if (box == null || !box.enabled || !defence.IsSpawned || !InContact(_collider.Distance(box), config.EnemyContactRange))
-                {
-                    if (defence != null) _defenceNextHit.Remove(defence);
-                    continue;
-                }
-                if (!_defenceNextHit.TryGetValue(defence, out float nextHit))
-                {
-                    _defenceNextHit[defence] = now + config.EnemyPlayerHitInterval;
-                    continue;
-                }
-                if (now < nextHit) continue;
-                _defenceNextHit[defence] = now + config.EnemyPlayerHitInterval;
-                MarkAttack();
-                defence.ServerTakeDamage(_playerDamage); // may despawn it: Blocking changes, so stop after one hit
-                return;
-            }
+            _body.linearVelocity = KeepOutOfBase(KeepOutOfEnemies(velocity));
         }
 
         // Story 034: every enemy snapshots its queue place at the same point of the frame (after all Updates).

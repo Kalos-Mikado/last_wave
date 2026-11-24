@@ -2,7 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Run-and-observe capture: Game.exe --scene Shop --screenshot C:/abs/shop.png --after 60
+// Run-and-observe capture: Game.exe --scene Game --screenshot C:/abs/game.png --after 60
 public class ScreenshotOnArg : MonoBehaviour
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -45,13 +45,6 @@ public class ScreenshotOnArg : MonoBehaviour
         // 0.2 = destroyed look; the lowest is 0.01 so the game does not end). Give it to the host. Absent in a normal run.
         if (float.TryParse(Arg("--wall-health"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float wallHealth))
             LastWave.Base.BaseHealth.DebugStartFraction = Mathf.Clamp01(wallHealth);
-        // Story 042: --cash <n> starts the host with n team cash; --rest opens the team shop from the start until level 1 begins
-        // (the first-wave delay, 20 s by default). Host-side; TeamCash ignores both outside the Editor and Development builds.
-        if (int.TryParse(Arg("--cash"), out int cash) && cash > 0) LastWave.Flow.TeamCash.DebugStartCash = cash;
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--rest") >= 0) LastWave.Flow.TeamCash.DebugStartRest = true;
-        // Story 049: --place turret,barricade,mine,heal puts those slot defences in slots 0..n, free, when the host starts (names: turret,
-        // barricade, mine, heal; unknown names are skipped). Use --cash n and --rest to buy through the shop instead.
-        ReadPlaceArg();
         // Story 043: --drop medkit|power|repair|all puts those pickups on the ground right of the host's player at start (absent in a normal run).
         ReadDropArg();
         // Story 038: --character <1-4> makes the host pick and confirm that character (1 Olive Medic, 2 Desert Mechanic, 3 Slate Gunner,
@@ -93,25 +86,6 @@ public class ScreenshotOnArg : MonoBehaviour
         int count = parts.Length > 1 && int.TryParse(parts[1], out int c) && c > 0 ? c : 3;
         LastWave.Enemies.WaveManager.DebugSpawnKind = kind;
         LastWave.Enemies.WaveManager.DebugSpawnCount = count;
-    }
-
-    static void ReadPlaceArg()
-    {
-        string value = Arg("--place");
-        if (value == null) return;
-        var kinds = new System.Collections.Generic.List<LastWave.Defences.DefenceKind>();
-        foreach (var part in value.Split(','))
-        {
-            switch (part.Trim().ToLowerInvariant())
-            {
-                case "turret": kinds.Add(LastWave.Defences.DefenceKind.Turret); break;
-                case "barricade": kinds.Add(LastWave.Defences.DefenceKind.Barricade); break;
-                case "mine": kinds.Add(LastWave.Defences.DefenceKind.Mine); break;
-                case "heal": case "healstation": kinds.Add(LastWave.Defences.DefenceKind.HealStation); break;
-                default: Debug.LogWarning($"--place {part}: expected turret|barricade|mine|heal; skipped."); break;
-            }
-        }
-        if (kinds.Count > 0) LastWave.Defences.DefenceManager.DebugPlace = kinds;
     }
 
     static void ReadDropArg()

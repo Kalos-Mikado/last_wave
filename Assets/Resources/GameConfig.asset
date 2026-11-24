@@ -270,7 +270,7 @@ MonoBehaviour:
     MaxHealthMultiplier: 1
     Taunts: 0
   - RoleName: Mechanic
-    Description: Repairs the wall and defences faster.
+    Description: Repairs the wall faster.
     ReviveSpeedMultiplier: 1
     HealPerSecond: 0
     HealRadius: 0
@@ -377,13 +377,6 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1074}
     BaseOutlineCenterPixels: {x: 626, y: 626, z: 627}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
-    SlotOffsets:
-    - {x: 1.6, y: -3.75}
-    - {x: 1.6, y: -2.25}
-    - {x: 1.6, y: -0.75}
-    - {x: 1.6, y: 0.75}
-    - {x: 1.6, y: 2.25}
-    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 170
       FeetGapPixels: 43
@@ -510,13 +503,6 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1075, y: 1075, z: 1073}
     BaseOutlineCenterPixels: {x: 627, y: 626, z: 626}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
-    SlotOffsets:
-    - {x: 1.6, y: -3.75}
-    - {x: 1.6, y: -2.25}
-    - {x: 1.6, y: -0.75}
-    - {x: 1.6, y: 0.75}
-    - {x: 1.6, y: 2.25}
-    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 185
       FeetGapPixels: 46
@@ -555,13 +541,6 @@ MonoBehaviour:
     BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1075}
     BaseOutlineCenterPixels: {x: 626, y: 627, z: 627}
     BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
-    SlotOffsets:
-    - {x: 1.6, y: -3.75}
-    - {x: 1.6, y: -2.25}
-    - {x: 1.6, y: -0.75}
-    - {x: 1.6, y: 0.75}
-    - {x: 1.6, y: 2.25}
-    - {x: 1.6, y: 3.75}
     NormalLook:
       PixelsPerUnit: 200
       FeetGapPixels: 54
@@ -924,145 +903,6 @@ MonoBehaviour:
   DebugForceOutcomeDelaySeconds: 1
   MenuSceneName: Menu
   GameSceneName: Game
-  CashKillNormal: 5
-  CashKillCharger: 10
-  CashKillSpitter: 10
-  CashKillBomber: 12
-  CashKillBrute: 20
-  CashKillMiniBoss: 100
-  CashKillBoss: 250
-  CashPlatePosition: {x: 16, y: 70}
-  CashPlateSize: {x: 400, y: 46}
-  CashFontSize: 24
-  CashTextColor: {r: 1, g: 0.82, b: 0.25, a: 1}
-  CashFormat: '{0}: {1}'
-  CashLabel: Cash
-  ShopPrices: 3c000000780000005a00000050000000
-  ShopNames:
-  - Repair wall
-  - Reinforce wall
-  - Revival potion
-  - Turret
-  ShopDescriptions:
-  - Instantly restores {0}% of the wall's health
-  - +{0} maximum wall health
-  - Instantly revives fallen allies ({0}% health)
-  - Shoots the nearest enemy for {0} seconds
-  ShopUnusableTexts:
-  - The wall does not need repairs
-  - The wall cannot be reinforced further
-  - Nobody needs reviving
-  - No room for another turret
-  ShopRepairFraction: 0.5
-  ShopWallMaxHealthAdd: 100
-  ShopWallMaxHealthCap: 1000
-  ShopReviveHealthFraction: 1
-  TurretDurationSeconds: 30
-  TurretDamage: 8
-  TurretShotsPerSecond: 3
-  TurretRange: 6
-  TurretMaxActive: 4
-  TurretOffsetX: 1
-  TurretSpacingY: 2
-  TurretSize: {x: 0.6, y: 0.6}
-  TurretColor: {r: 0.95, g: 0.75, b: 0.2, a: 1}
-  TurretSortingOrder: 1
-  TurretTracerSeconds: 0.08
-  TurretTracerWidth: 0.06
-  TurretTracerColor: {r: 1, g: 0.95, b: 0.5, a: 1}
-  ShopTitle: Team shop
-  ShopButtonFormat: '{0}  -  {1}'
-  ShopBoughtFormat: 'Bought: {0}'
-  ShopNotEnoughCashText: Not enough cash
-  ShopClosedText: The shop is closed
-  ShopPanelTop: 130
-  ShopPanelRightMargin: 16
-  ShopPanelWidth: 400
-  ShopPanelPadding: 36
-  ShopButtonHeight: 64
-  ShopRowGap: 8
-  ShopTitleFontSize: 28
-  ShopButtonFontSize: 22
-  ShopDescFontSize: 16
-  ShopDescColor: {r: 0.85, g: 0.85, b: 0.8, a: 1}
-  ShopDisabledAlpha: 0.45
-  ShopToastSeconds: 2.5
-  ShopToastTop: 300
-  ShopToastFontSize: 30
-  ShopToastColor: {r: 0.55, g: 1, b: 0.55, a: 1}
-  ShopToastErrorColor: {r: 1, g: 0.5, b: 0.45, a: 1}
-  DefencePrices: 640000003c0000002800000050000000
-  DefenceNames:
-  - Slot turret
-  - Barricade
-  - Mine
-  - Heal station
-  DefenceDescriptions:
-  - Shoots the nearest enemy in range
-  - Blocks enemies until they break it
-  - Explodes when an enemy steps on it (once)
-  - Heals players standing close
-  DefenceHealth: 78000000c80000000000000000000000
-  DefenceImageSizes: {x: 1.7, y: 1.7, z: 1.3, w: 1.5}
-  DefencePivots:
-  - {x: 0.5, y: 0.03}
-  - {x: 0.5, y: 0.04}
-  - {x: 0.5, y: 0.36}
-  - {x: 0.5, y: 0.035}
-  DefenceColliderSizes:
-  - {x: 1.2, y: 0.7}
-  - {x: 0.9, y: 1.2}
-  - {x: 0.7, y: 0.5}
-  - {x: 0.9, y: 0.8}
-  DefenceSortingOrder: -1
-  SlotMarkerSortingOrder: -2
-  DefenceGunImageSize: 1.3
-  DefenceGunOffset: {x: 0, y: 0.65}
-  DefenceGunTurnSpeed: 900
-  DefenceMuzzleDistance: 0.7
-  SlotTurretDamage: 10
-  SlotTurretShotsPerSecond: 2.5
-  SlotTurretRange: 7
-  MineTriggerRadius: 0.9
-  MineBlastRadius: 2.2
-  MineBlastDamage: 60
-  MineEdgeDamageFraction: 0.4
-  HealStationRange: 2.5
-  HealStationPerSecond: 8
-  HealFxSize: 5
-  HealFxFps: 12
-  HealFxFrames: 15
-  ExplosionFxSize: 4.5
-  ExplosionFxFps: 18
-  ExplosionFxFrames: 15
-  DefenceDestroyFxScale: 0.5
-  DefenceRepairFactor: 1
-  DefenceSellFraction: 0.5
-  SlotMarkerSize: 0.7
-  SlotMarkerColor: {r: 1, g: 1, b: 1, a: 0.45}
-  SlotMarkerHighlightColor: {r: 0.55, g: 1, b: 0.55, a: 0.9}
-  SlotMarkerHoverColor: {r: 1, g: 0.9, b: 0.3, a: 1}
-  SlotMarkerHighlightScale: 1.25
-  SlotPickRadius: 0.8
-  DefencePickPadding: 0.25
-  DefenceBarSize: {x: 80, y: 16}
-  DefenceBarOffsetY: 1.3
-  ShopDefenceTitle: Slot defences
-  ShopDefenceTitleFontSize: 20
-  ShopDefenceButtonHeight: 48
-  PlaceHintFormat: 'Place {0}: click a free slot  (Esc or right click: cancel)'
-  PlaceHintFontSize: 26
-  PlaceHintTop: 250
-  PlaceHintColor: {r: 1, g: 0.92, b: 0.5, a: 1}
-  DefencePlacedFormat: 'Placed: {0}'
-  DefenceSoldFormat: 'Sold: {0} (+{1})'
-  DefenceSlotTakenText: That slot is taken
-  DefenceNoFreeSlotText: No free slot
-  DefenceInvalidText: Cannot do that
-  SellButtonFormat: Sell +{0}
-  SellButtonSize: {x: 150, y: 44}
-  SellButtonFontSize: 20
-  SellButtonOffsetY: 1.6
   DownedArrowSize: 40
   DownedArrowEdgeMargin: {x: 24, y: 110, z: 24, w: 150}
   DownedArrowShowDistance: 1

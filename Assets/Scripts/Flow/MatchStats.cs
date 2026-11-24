@@ -28,7 +28,7 @@ namespace LastWave.Flow
     /// <summary>
     /// Match summary numbers (story 041, brief MVP feature 41). Scene object in the Game scene (no NetworkObject, same pattern as
     /// <see cref="GameOutcome"/>). The SERVER counts per player (kills, damage, wall repaired, revives, downs) from small hooks in the
-    /// gameplay scripts (<c>ServerAdd*</c> methods, all ignored on a client, with no instance, and once the game is over). Turret, mine and blast
+    /// gameplay scripts (<c>ServerAdd*</c> methods, all ignored on a client, with no instance, and once the game is over). Blast
     /// damage and kills are credited to nobody. When the result leaves None the server sends the whole table to every machine
     /// through a Netcode named message (sent from the same event, so before the result message); a client that joins late asks for it.
     /// A result back at None (restart) clears the table on every machine. Awards are worked out from the table on each machine

@@ -365,25 +365,6 @@ namespace LastWave.Player
         }
 
         /// <summary>
-        /// Server only (story 042, team shop revival potion): a downed or dead player gets up at once with
-        /// <paramref name="healthFraction"/> of max health (a dead one at the respawn point). A standing player is left alone.
-        /// Returns true when someone was revived. Ignored on a client and while the game is over.
-        /// </summary>
-        /// <param name="healthFraction">0 to 1 of max health the player stands up with (at least 1 point).</param>
-        public bool ServerReviveFromPotion(float healthFraction)
-        {
-            if (!IsServer || !IsSpawned || GameOutcome.IsOver) return false;
-            var previous = State;
-            if (previous == PlayerState.Standing || !PlayerLifeRules.CanTransition(previous, PlayerState.Standing)) return false;
-            _health.ServerSetHealth(PlayerLifeRules.RespawnHealth(_health.MaxHealth, healthFraction)); // health first
-            if (!SetState(PlayerState.Standing)) return false;
-            _downedRemaining.Value = 0f;
-            ResetRevive();
-            if (previous == PlayerState.Dead) RespawnRpc(RespawnPosition());
-            return true;
-        }
-
-        /// <summary>
         /// Server only (story 007): a new game. Full health, Standing (from Downed or Dead), downed countdown and
         /// revive progress cleared, and the owner's player teleported back to its start position. Ignored on a client.
         /// Call it after the game-over state has been cleared.

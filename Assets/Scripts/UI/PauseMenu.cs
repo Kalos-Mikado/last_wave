@@ -99,7 +99,6 @@ namespace LastWave.UI
             if (!IsOpen)
             {
                 if (GameOutcome.IsOver) return;
-                if (LastWave.Defences.DefenceManager.IsPlacing) return; // story 049: Esc cancels choosing a slot instead
                 var upgrades = PlayerUpgrades.Local;
                 if (upgrades != null && upgrades.HasOpenOffer) return; // do not open on top of the upgrade cards
                 IsOpen = true;
