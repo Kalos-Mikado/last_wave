@@ -795,6 +795,39 @@ MonoBehaviour:
   JoinCodeLabelText: 'Room code:'
   JoinHostChoosesText: The host chooses the difficulty.
   JoinButtonText: Join
+  PublicCheckboxText: Public room
+  PublicCheckboxHint: Public rooms are listed on the Join page. Otherwise friends
+    need the room code.
+  PublicCheckboxSize: 32
+  PublicCheckboxBorder: 3
+  PublicHostFallbackName: Player
+  PublicRoomMapText: 
+  PublicListTitleText: Public rooms
+  PublicListHostHeader: Host
+  PublicListMapHeader: Map
+  PublicListDifficultyHeader: Difficulty
+  PublicListModeHeader: Mode
+  PublicListPlayersHeader: Players
+  PublicListPlayersFormat: '{0}/{1}'
+  PublicListRefreshText: Refresh
+  PublicListLoadingText: Loading...
+  PublicListEmptyText: No public rooms
+  PublicListErrorText: Could not load the room list. Press Refresh to try again.
+  PublicRoomGoneText: That room is no longer available. Press Refresh.
+  PublicListPanelWidth: 880
+  PublicListMaxRows: 4
+  PublicListQueryCount: 50
+  PublicListRowHeight: 44
+  PublicListFontSize: 20
+  PublicListPlayersWidth: 90
+  PublicListJoinWidth: 100
+  PublicListColumnShares: {x: 0.24, y: 0.28, z: 0.17, w: 0.31}
+  PublicListColumnGap: 10
+  PublicListRowColor: {r: 1, g: 1, b: 1, a: 0.08}
+  PublicListJoinColor: {r: 0.2, g: 0.45, b: 0.75, a: 0.9}
+  PublicListJoinHoverColor: {r: 0.3, g: 0.6, b: 0.95, a: 1}
+  PublicListJoinInset: 5
+  PublicListHeaderColor: {r: 1, g: 0.82, b: 0.25, a: 1}
   LobbyMatchFormat: 'Difficulty: {0}'
   HowToPlayPanelWidth: 720
   HowToPlayTitleText: How to Play

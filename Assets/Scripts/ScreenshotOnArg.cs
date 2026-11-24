@@ -56,6 +56,8 @@ public class ScreenshotOnArg : MonoBehaviour
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--fake-downed") >= 0) LastWave.UI.DownedAllyArrows.DebugFakeDowned = true;
         // Story 041: --fake-stats fills the end-screen summary with sample numbers for 4 players (host or offline preview; use with --force-outcome win).
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), LastWave.Flow.MatchStats.FakeStatsArgument) >= 0) LastWave.Flow.MatchStats.DebugFakeStats = true;
+        // Story 046: --fake-rooms fills the join page's public room list with 3 sample rooms (no service call; their Join shows an error). Use with --page join.
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--fake-rooms") >= 0) LastWave.Network.RoomService.DebugFakeRooms = true;
         if (Arg("--screenshot") == null) return;
         var go = new GameObject(nameof(ScreenshotOnArg));
         DontDestroyOnLoad(go);

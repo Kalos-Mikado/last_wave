@@ -1975,6 +1975,90 @@ namespace LastWave.Config
         /// <summary>Story 027: join page, the button that joins with the typed code.</summary>
         public string JoinButtonText = "Join";
 
+        // ---- Story 046: public room list. Sizes are in reference pixels; texts are shown as written. ----
+
+        /// <summary>Story 046: label of the Public checkbox beside Create room (ticked = the room is listed on the join page).</summary>
+        public string PublicCheckboxText = "Public room";
+
+        /// <summary>Story 046: hint under the Public checkbox.</summary>
+        public string PublicCheckboxHint = "Public rooms are listed on the Join page. Otherwise friends need the room code.";
+
+        /// <summary>Story 046: side of the checkbox square.</summary>
+        [Min(8f)] public float PublicCheckboxSize = 32f;
+
+        /// <summary>Story 046: thickness of the checkbox border.</summary>
+        [Min(1f)] public float PublicCheckboxBorder = 3f;
+
+        /// <summary>Story 046: name shown for a public room's host when the online account has no name.</summary>
+        public string PublicHostFallbackName = "Player";
+
+        /// <summary>Story 046: map text shown for a public room (the match always starts on the first map). Empty = the first map's DisplayName.</summary>
+        public string PublicRoomMapText = "";
+
+        /// <summary>Story 046: join page, title above the list of public rooms.</summary>
+        public string PublicListTitleText = "Public rooms";
+
+        /// <summary>Story 046: column headers of the list.</summary>
+        public string PublicListHostHeader = "Host", PublicListMapHeader = "Map", PublicListDifficultyHeader = "Difficulty",
+            PublicListModeHeader = "Mode", PublicListPlayersHeader = "Players";
+
+        /// <summary>Story 046: players column of a row; {0} players in the room, {1} the maximum.</summary>
+        public string PublicListPlayersFormat = "{0}/{1}";
+
+        /// <summary>Story 046: the Refresh button.</summary>
+        public string PublicListRefreshText = "Refresh";
+
+        /// <summary>Story 046: shown in the list area while the query runs.</summary>
+        public string PublicListLoadingText = "Loading...";
+
+        /// <summary>Story 046: shown in the list area when no public room is open.</summary>
+        public string PublicListEmptyText = "No public rooms";
+
+        /// <summary>Story 046: shown in the list area when the query fails and the cause is not the network.</summary>
+        public string PublicListErrorText = "Could not load the room list. Press Refresh to try again.";
+
+        /// <summary>Story 046: message when a listed room cannot be joined any more (closed, started or full).</summary>
+        public string PublicRoomGoneText = "That room is no longer available. Press Refresh.";
+
+        /// <summary>Story 046: width of the join page's panel (wide enough for the list columns).</summary>
+        [Min(1f)] public float PublicListPanelWidth = 880f;
+
+        /// <summary>Story 046: most rows shown at once; more rooms scroll.</summary>
+        [Min(1)] public int PublicListMaxRows = 4;
+
+        /// <summary>Story 046: most public rooms asked for in one query.</summary>
+        [Min(1)] public int PublicListQueryCount = 50;
+
+        /// <summary>Story 046: height of a list row and of the header row.</summary>
+        [Min(1f)] public float PublicListRowHeight = 44f;
+
+        /// <summary>Story 046: font size of the list texts and the row Join button.</summary>
+        [Min(8)] public int PublicListFontSize = 20;
+
+        /// <summary>Story 046: widths of the Players column and of the row Join button.</summary>
+        [Min(1f)] public float PublicListPlayersWidth = 90f, PublicListJoinWidth = 100f;
+
+        /// <summary>Story 046: shares (x host, y map, z difficulty, w mode) of the width left after the Players and Join columns.</summary>
+        public Vector4 PublicListColumnShares = new Vector4(0.24f, 0.28f, 0.17f, 0.31f);
+
+        /// <summary>Story 046: gap between columns.</summary>
+        [Min(0f)] public float PublicListColumnGap = 10f;
+
+        /// <summary>Story 046: tint behind every other row.</summary>
+        public Color PublicListRowColor = new Color(1f, 1f, 1f, 0.08f);
+
+        /// <summary>Story 046: fill of a row's Join button (a plain box: the button art cannot be scaled inside the scrolling list).</summary>
+        public Color PublicListJoinColor = new Color(0.2f, 0.45f, 0.75f, 0.9f);
+
+        /// <summary>Story 046: fill of a row's Join button while the mouse is over it.</summary>
+        public Color PublicListJoinHoverColor = new Color(0.3f, 0.6f, 0.95f, 1f);
+
+        /// <summary>Story 046: gap around a row's Join button inside its cell (top, bottom and sides).</summary>
+        [Min(0f)] public float PublicListJoinInset = 5f;
+
+        /// <summary>Story 046: colour of the header texts.</summary>
+        public Color PublicListHeaderColor = new Color(1f, 0.82f, 0.25f, 1f);
+
         /// <summary>Story 027: lobby line showing the host's choice; {0} is the difficulty name.</summary>
         public string LobbyMatchFormat = "Difficulty: {0}";
 

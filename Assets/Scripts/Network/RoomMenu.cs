@@ -46,6 +46,11 @@ namespace LastWave.Network
         private string[] _howToPlayLines;   // HowToPlayLines with {0} filled; rebuilt only when the level count or config changes
         private string[] _howToPlaySource;
         private int _howToPlayLevels = -1;
+        private bool _public;          // story 046: the Public checkbox on the Play page (off = private, as before)
+        private bool _listRequested;    // story 046: the join page asked for the list once since it opened
+        private Vector2 _listScroll;
+        private int _rowsVersion = -1;  // story 046: ListVersion the row texts were built from
+        private string[][] _rowTexts;   // per room: host, map, difficulty, mode, players
         private bool _samplePicks; // story 023 capture flag: cards with fake picks, no room
 
         // Story 027: the Free Play screen's difficulty, and the choice waiting to be sent to MatchSetup once the host is up.
@@ -156,7 +161,8 @@ namespace LastWave.Network
             var origin = config.MenuPanelPosition * scale;
             bool inMenu = _room.State == RoomState.Menu;
             float panelWidth = (inMenu && _page == Page.HowToPlay ? config.HowToPlayPanelWidth
-                : inMenu && _page == Page.FreePlay ? config.FreePlayPanelWidth : config.MenuPanelWidth) * scale;
+                : inMenu && _page == Page.FreePlay ? config.FreePlayPanelWidth
+                : inMenu && _page == Page.Room ? config.PublicListPanelWidth : config.MenuPanelWidth) * scale;
             _width = panelWidth - 2f * padding.x;
 
             _measuring = true;
@@ -457,6 +463,7 @@ namespace LastWave.Network
         // Story 022: the page rows while not in a room.
         private void DrawPage(GameConfig config)
         {
+            if (_page != Page.Room) _listRequested = false; // the list is asked for again each time the join page opens
             switch (_page)
             {
                 case Page.Main:
@@ -475,7 +482,7 @@ namespace LastWave.Network
                     Label(config, config.JoinCodeLabelText, config.UiTextColor);
                     _codeInput = Field(config, _codeInput);
                     if (Button(config, config.JoinButtonText)) _room.JoinRoom(_codeInput);
-                    if (Button(config, config.MenuBackText)) _page = Page.FreePlay;
+                    DrawPublicList(config);
                     break;
 
                 case Page.HowToPlay:
@@ -518,6 +525,8 @@ namespace LastWave.Network
                 if (ChoiceButton(config, rect, difficulties[i].DisplayName, i == _freeDifficulty)) _freeDifficulty = i;
             }
 
+            _public = Checkbox(config, config.PublicCheckboxText, _public);
+            Label(config, config.PublicCheckboxHint, config.UiTextColor);
             if (Button(config, config.FreePlayCreateRoomText)) BeginHosting();
             if (Button(config, config.FreePlayJoinRoomText)) _page = Page.Room;
             if (Button(config, config.MenuBackText)) _page = Page.Main;
@@ -529,8 +538,169 @@ namespace LastWave.Network
             _pendingDifficulty = _freeDifficulty;
             _pendingMode = _freeMode < 0 ? MatchSetup.ModeRun : _freeMode;
             _pendingChoice = true;
-            _room.CreateRoom();
+            _room.CreateRoom(_public, _freeDifficulty, _pendingMode);
             if (_room.State == RoomState.Menu) _pendingChoice = false; // refused or failed at once; the message shows
+        }
+
+        // Story 046: a checkbox row (box and label, the whole row is the click target). Returns the new value.
+        private bool Checkbox(GameConfig config, string text, bool value)
+        {
+            float scale = UiSkin.Scale;
+            var row = NextRow(config, Mathf.Max(config.PublicCheckboxSize, config.MenuLabelHeight) * scale);
+            if (_measuring) return value;
+            float box = config.PublicCheckboxSize * scale;
+            var boxRect = new Rect(row.x, row.y + (row.height - box) * 0.5f, box, box);
+            if (Event.current.type == EventType.Repaint)
+            {
+                float t = config.PublicCheckboxBorder * scale;
+                var previous = GUI.color;
+                GUI.color = config.UiTextColor;
+                GUI.DrawTexture(new Rect(boxRect.x, boxRect.y, box, t), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(boxRect.x, boxRect.yMax - t, box, t), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(boxRect.x, boxRect.y, t, box), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(boxRect.xMax - t, boxRect.y, t, box), Texture2D.whiteTexture);
+                if (value)
+                {
+                    GUI.color = config.FreePlaySelectedColor;
+                    GUI.DrawTexture(new Rect(boxRect.x + 2f * t, boxRect.y + 2f * t, box - 4f * t, box - 4f * t), Texture2D.whiteTexture);
+                }
+                GUI.color = previous;
+            }
+            float gap = config.FreePlayChoiceGap * scale;
+            UiSkin.Label(new Rect(boxRect.xMax + gap, row.y, row.width - box - gap, row.height), text, config.MenuLabelFontSize,
+                TextAnchor.MiddleLeft, config.UiTextColor);
+            return GUI.Button(row, GUIContent.none, GUIStyle.none) ? !value : value;
+        }
+
+        // Story 046: the join page's list of public rooms, then Refresh and Back side by side. The list is asked for when the page
+        // opens and on Refresh only (Refresh is greyed while a query runs). Joining a row uses the same flow as joining by code.
+        private void DrawPublicList(GameConfig config)
+        {
+            float scale = UiSkin.Scale;
+            if (!_listRequested)
+            {
+                _listRequested = true;
+                _room.RefreshPublicRooms();
+            }
+            Label(config, config.PublicListTitleText, config.UiTextColor, config.MenuLabelFontSize, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            float rowHeight = config.PublicListRowHeight * scale;
+            var rooms = _room.PublicRooms;
+            bool loaded = _room.ListState == RoomListState.Loaded && rooms.Count > 0;
+            var header = NextRow(config, rowHeight);
+            int visible = loaded ? Mathf.Clamp(rooms.Count, 1, Mathf.Max(1, config.PublicListMaxRows)) : 1;
+            var area = NextRow(config, visible * rowHeight);
+            var buttons = NextRow(config, config.MenuButtonHeight * scale);
+            if (_measuring) return;
+
+            var cells = new Rect[6];
+            string[] headers = { config.PublicListHostHeader, config.PublicListMapHeader, config.PublicListDifficultyHeader, config.PublicListModeHeader, config.PublicListPlayersHeader };
+            LayoutColumns(config, header.width, rowHeight, cells);
+            for (int c = 0; c < 5; c++)
+            {
+                var r = cells[c]; r.x += header.x; r.y += header.y;
+                UiSkin.Label(r, headers[c], config.PublicListFontSize, TextAnchor.MiddleLeft, config.PublicListHeaderColor, FontStyle.Bold);
+            }
+
+            int joinIndex = -1;
+            if (!loaded)
+            {
+                string text = _room.ListState == RoomListState.Failed ? _room.ListMessage
+                    : _room.ListState == RoomListState.Loaded ? config.PublicListEmptyText : config.PublicListLoadingText;
+                UiSkin.Label(area, text, config.PublicListFontSize, TextAnchor.MiddleLeft, config.UiTextColor);
+            }
+            else
+            {
+                EnsureRowTexts(config, rooms);
+                float content = rooms.Count * rowHeight;
+                bool scrolls = content > area.height;
+                float barWidth = scrolls ? GUI.skin.verticalScrollbar.fixedWidth : 0f;
+                var local = new Rect(0f, 0f, area.width - barWidth, content);
+                _listScroll = GUI.BeginScrollView(area, _listScroll, local, false, false);
+                LayoutColumns(config, local.width, rowHeight, cells);
+                for (int i = 0; i < rooms.Count; i++)
+                {
+                    float y = i * rowHeight;
+                    if ((i & 1) == 0 && Event.current.type == EventType.Repaint)
+                    {
+                        var previous = GUI.color;
+                        GUI.color = config.PublicListRowColor;
+                        GUI.DrawTexture(new Rect(0f, y, local.width, rowHeight), Texture2D.whiteTexture);
+                        GUI.color = previous;
+                    }
+                    for (int c = 0; c < 5; c++)
+                    {
+                        var r = cells[c]; r.y += y;
+                        UiSkin.Label(r, _rowTexts[i][c], config.PublicListFontSize, TextAnchor.MiddleLeft, config.UiTextColor);
+                    }
+                    // A plain box, not UiSkin.Button: its art is scaled around a screen point, which is off inside a scroll view.
+                    var cell = cells[5];
+                    float inset = config.PublicListJoinInset * UiSkin.Scale;
+                    var button = new Rect(cell.x + inset, cell.y + y + inset, cell.width - 2f * inset, cell.height - 2f * inset);
+                    if (Event.current.type == EventType.Repaint)
+                    {
+                        var previousJoin = GUI.color;
+                        GUI.color = button.Contains(Event.current.mousePosition) ? config.PublicListJoinHoverColor : config.PublicListJoinColor;
+                        GUI.DrawTexture(button, Texture2D.whiteTexture);
+                        GUI.color = previousJoin;
+                    }
+                    UiSkin.Label(button, config.JoinButtonText, config.PublicListFontSize, TextAnchor.MiddleCenter, config.UiTextColor, FontStyle.Bold);
+                    if (GUI.Button(button, GUIContent.none, GUIStyle.none)) joinIndex = i;
+                }
+                GUI.EndScrollView();
+            }
+
+            float gap = config.FreePlayChoiceGap * scale;
+            float half = (buttons.width - gap) * 0.5f;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && _room.ListState != RoomListState.Loading; // no spamming Refresh while a query runs
+            bool refresh = UiSkin.Button(new Rect(buttons.x, buttons.y, half, buttons.height), config.PublicListRefreshText, config.FreePlayChoiceFontSize);
+            GUI.enabled = wasEnabled;
+            if (UiSkin.Button(new Rect(buttons.x + half + gap, buttons.y, half, buttons.height), config.MenuBackText, config.FreePlayChoiceFontSize))
+                _page = Page.FreePlay;
+
+            if (refresh) { _listScroll = Vector2.zero; _room.RefreshPublicRooms(); }
+            if (joinIndex >= 0 && joinIndex < rooms.Count) _room.JoinRoomById(rooms[joinIndex].Id);
+        }
+
+        // Story 046: x/width of the host, map, difficulty, mode, players and Join cells in a row of the given width (y = 0).
+        private static void LayoutColumns(GameConfig config, float rowWidth, float rowHeight, Rect[] cells)
+        {
+            float scale = UiSkin.Scale;
+            float gap = config.PublicListColumnGap * scale;
+            float players = config.PublicListPlayersWidth * scale, join = config.PublicListJoinWidth * scale;
+            float flexible = Mathf.Max(0f, rowWidth - players - join - 5f * gap);
+            var shares = config.PublicListColumnShares;
+            float total = Mathf.Max(0.0001f, shares.x + shares.y + shares.z + shares.w);
+            float[] widths = { flexible * shares.x / total, flexible * shares.y / total, flexible * shares.z / total, flexible * shares.w / total, players, join };
+            float x = gap * 0.5f;
+            for (int c = 0; c < 6; c++)
+            {
+                cells[c] = new Rect(x, 0f, widths[c], rowHeight);
+                x += widths[c] + gap;
+            }
+        }
+
+        // Story 046: the row texts, rebuilt only when the list was replaced (not per frame).
+        private void EnsureRowTexts(GameConfig config, System.Collections.Generic.IReadOnlyList<PublicRoom> rooms)
+        {
+            if (_rowTexts != null && _rowsVersion == _room.ListVersion && _rowTexts.Length == rooms.Count) return;
+            _rowsVersion = _room.ListVersion;
+            _rowTexts = new string[rooms.Count][];
+            var maps = config.Maps;
+            var difficulties = config.Difficulties;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                var r = rooms[i];
+                string map = !string.IsNullOrEmpty(config.PublicRoomMapText) ? config.PublicRoomMapText
+                    : maps != null && r.Map < maps.Length && maps[r.Map] != null ? maps[r.Map].DisplayName : "?";
+                string difficulty = difficulties != null && r.Difficulty < difficulties.Length && difficulties[r.Difficulty] != null
+                    ? difficulties[r.Difficulty].DisplayName : "?";
+                string players;
+                try { players = string.Format(config.PublicListPlayersFormat, r.Players, r.MaxPlayers); }
+                catch (System.FormatException) { players = $"{r.Players}/{r.MaxPlayers}"; }
+                _rowTexts[i] = new[] { r.HostName, map, difficulty, r.Mode == MatchSetup.ModeEndless ? config.ModeEndlessText : config.ModeRunText, players };
+            }
         }
 
         // One button of a row of choices: outlined when chosen.
