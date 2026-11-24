@@ -416,6 +416,7 @@ namespace LastWave.Flow
         private void HandleOutcomeChanged(GameResult result)
         {
             TempTurret.DestroyAll();
+            if (Online && _network.IsServer) LastWave.Items.Pickup.ServerDespawnAll(); // story 043: game end or Restart clears the ground
             if (result == GameResult.None && Online && _network.IsServer) LastWave.Defences.Defence.ServerDespawnAll(); // story 049: Restart frees every slot
             if (!Online || !_network.IsServer) return;
             _serverTurrets.Clear();

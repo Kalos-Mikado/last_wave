@@ -51,6 +51,11 @@ namespace LastWave.EditorTools
         private const string DefencePrefabPath = "Assets/Prefabs/Defence.prefab";               // story 049
         private const string DefenceArtFolder = "Assets/Art/Defences/";                       // story 049: turret-base, turret-gun, barricade, mine, heal-station, fx-explosion, fx-heal
         private static GameObject _defencePrefab;                                             // story 049: set in Run for BuildScene (DefenceManager needs it)
+        private const string PickupPrefabPath = "Assets/Prefabs/Pickup.prefab";                 // story 043
+        private const string PickupArtFolder = "Assets/Art/Items/";                           // story 043: drop the three pictures here (names below), then run Build Scenes and Prefabs
+        private static readonly string[] PickupArtFiles = { "pickup-medkit.png", "pickup-power.png", "pickup-repair.png" }; // story 043: medkit, power box, repair part
+        private static readonly string[] PickupTextureFields = { "_medkitTexture", "_powerTexture", "_repairTexture" };
+        private static GameObject _pickupPrefab;                                              // story 043: set in Run for BuildScene (PickupDrops needs it)
         private static readonly string[] WallTexturePaths =   // story 048: segment, gate, damaged, destroyed
         {
             "Assets/Art/Base/wall-segment.png", "Assets/Art/Base/wall-gate.png",
@@ -123,6 +128,8 @@ namespace LastWave.EditorTools
             RegisterNetworkPrefab(acidPrefab);
             _defencePrefab = BuildDefencePrefab(material, bulletPrefab); // story 049: one NetworkObject prefab for the four slot defences
             RegisterNetworkPrefab(_defencePrefab);
+            _pickupPrefab = BuildPickupPrefab(material); // story 043: one NetworkObject prefab for the three drops
+            RegisterNetworkPrefab(_pickupPrefab);
             var enemyPrefab = BuildEnemyPrefab(material, acidPrefab);
             RegisterNetworkPrefab(enemyPrefab);
             var playerPrefab = BuildPlayerPrefab(material, bulletPrefab);
@@ -148,6 +155,7 @@ namespace LastWave.EditorTools
             AssertPrefabHash(BulletPrefabPath);
             AssertPrefabHash(AcidPrefabPath);
             AssertPrefabHash(DefencePrefabPath);
+            AssertPrefabHash(PickupPrefabPath);
             AssertPrefabHash(EnemyPrefabPath);
             AssertPrefabHash(CharacterSelectionPrefabPath);
             Debug.Log($"LastWaveSetup: built {BulletPrefabPath}, {EnemyPrefabPath}, {PlayerPrefabPath}, {NetworkManagerPrefabPath}, {menuPath}, {gamePath}.");
@@ -807,6 +815,25 @@ namespace LastWave.EditorTools
             return SaveNetworkPrefab(defence, DefencePrefabPath);
         }
 
+        // Story 043: the drop, built like the defence: NetworkObject + Pickup, no collider (the server measures the distance to players).
+        // The look is built at spawn from the textures set here; a missing picture stays empty (tinted square with an icon, with a warning).
+        private static GameObject BuildPickupPrefab(Material material)
+        {
+            var pickup = new GameObject("Pickup");
+            pickup.AddComponent<NetworkObject>();
+            var script = pickup.AddComponent<LastWave.Items.Pickup>();
+            var serialized = new SerializedObject(script);
+            serialized.FindProperty("_material").objectReferenceValue = material;
+            for (int i = 0; i < PickupArtFiles.Length; i++)
+            {
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(PickupArtFolder + PickupArtFiles[i]);
+                if (texture == null) Debug.LogWarning($"LastWaveSetup: {PickupArtFolder}{PickupArtFiles[i]} not found; that drop uses a tinted square with an icon.");
+                serialized.FindProperty(PickupTextureFields[i]).objectReferenceValue = texture;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return SaveNetworkPrefab(pickup, PickupPrefabPath);
+        }
+
         // Story 031: the Spitter's acid glob, built like the bullet (kinematic, trigger circle, server-authority NetworkTransform).
         // The circle radius is set from config at spawn (Acid.OnNetworkSpawn); the value here is only a placeholder.
         private static GameObject BuildAcidPrefab(Material material)
@@ -1115,6 +1142,12 @@ namespace LastWave.EditorTools
                 var defenceSerialized = new SerializedObject(defenceManager);
                 defenceSerialized.FindProperty("_defencePrefab").objectReferenceValue = _defencePrefab;
                 defenceSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+                // Story 043: the drop manager (rolls drops on the server, draws the pickup popups); it spawns the registered Pickup prefab.
+                var pickupDrops = new GameObject("PickupDrops").AddComponent<LastWave.Items.PickupDrops>();
+                var pickupSerialized = new SerializedObject(pickupDrops);
+                pickupSerialized.FindProperty("_pickupPrefab").objectReferenceValue = _pickupPrefab;
+                pickupSerialized.ApplyModifiedPropertiesWithoutUndo();
 
                 // Story 024: the pause menu opened with Escape (scene object, no NetworkObject).
                 new GameObject("PauseMenu").AddComponent<PauseMenu>();

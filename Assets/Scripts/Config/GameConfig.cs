@@ -435,6 +435,23 @@ namespace LastWave.Config
         public bool IsPercent = true;
     }
 
+    /// <summary>Story 043: one row of <see cref="GameConfig.DropChances"/>: the drop weights of one enemy kind. The three add up to the chance of any drop.</summary>
+    [System.Serializable]
+    public sealed class DropChanceDefinition
+    {
+        /// <summary>The enemy kind this row is for.</summary>
+        public EnemyKind Kind = EnemyKind.Normal;
+
+        /// <summary>Weight (chance) of a medkit, 0 to 1.</summary>
+        [Range(0f, 1f)] public float Medkit = 0.04f;
+
+        /// <summary>Weight (chance) of a power box, 0 to 1.</summary>
+        [Range(0f, 1f)] public float Power = 0.02f;
+
+        /// <summary>Weight (chance) of a repair part, 0 to 1.</summary>
+        [Range(0f, 1f)] public float Repair = 0.02f;
+    }
+
     /// <summary>
     /// Story 020 (<c>design/game-brief.md</c> Feature 20): one "character", a full set of player pictures in one colour.
     /// Every set must line up with the white set (same sheet sizes, cells, shoulder and muzzle pixels), so only the
@@ -2725,6 +2742,94 @@ namespace LastWave.Config
 
         /// <summary>How far above the ally's position the marker's bottom sits, in world units.</summary>
         public float DownedIconOffsetY = 1.2f;
+
+        // ---- Story 043: enemy drops (design/game-brief.md Feature 43). Pickup kinds are in PickupKind order: medkit, power box, repair part. Every number and text is a first guess. ----
+
+        /// <summary>
+        /// Story 043: per enemy kind, the chance of each drop type. One roll per kill: the three numbers are weights that add up to the
+        /// chance of a drop (a total of 1 or more always drops; the type is then picked in proportion). A kind that is not listed never drops.
+        /// </summary>
+        public DropChanceDefinition[] DropChances =
+        {
+            new DropChanceDefinition { Kind = EnemyKind.Normal, Medkit = 0.04f, Power = 0.02f, Repair = 0.02f },
+            new DropChanceDefinition { Kind = EnemyKind.Charger, Medkit = 0.06f, Power = 0.04f, Repair = 0.03f },
+            new DropChanceDefinition { Kind = EnemyKind.Spitter, Medkit = 0.06f, Power = 0.05f, Repair = 0.04f },
+            new DropChanceDefinition { Kind = EnemyKind.Bomber, Medkit = 0.05f, Power = 0.03f, Repair = 0.05f },
+            new DropChanceDefinition { Kind = EnemyKind.Brute, Medkit = 0.12f, Power = 0.10f, Repair = 0.08f },
+            new DropChanceDefinition { Kind = EnemyKind.MiniBoss, Medkit = 0.45f, Power = 0.30f, Repair = 0.25f },
+            new DropChanceDefinition { Kind = EnemyKind.Boss, Medkit = 0.45f, Power = 0.30f, Repair = 0.25f },
+        };
+
+        /// <summary>Story 043: health a medkit gives the player who takes it (never above their max health).</summary>
+        [Min(1)] public int PickupMedkitHeal = 40;
+
+        /// <summary>Story 043: a power box multiplies the taker's bullet damage by this while it lasts (1 = no change).</summary>
+        [Min(0.01f)] public float PowerBoxDamageMultiplier = 1.5f;
+
+        /// <summary>Story 043: a power box multiplies the taker's fire rate by this while it lasts (1 = no change).</summary>
+        [Min(0.01f)] public float PowerBoxFireRateMultiplier = 1.5f;
+
+        /// <summary>Story 043: seconds a power box lasts (taking another one starts the time again).</summary>
+        [Min(0.1f)] public float PowerBoxSeconds = 15f;
+
+        /// <summary>Story 043: share of the wall's maximum health a repair part gives back at once (0.05 = 5%).</summary>
+        [Range(0f, 1f)] public float PickupRepairFraction = 0.05f;
+
+        /// <summary>Story 043: true = a pickup that would do nothing for the player touching it (medkit at full health, repair part when the wall is whole or destroyed) stays on the ground for someone who needs it.</summary>
+        public bool PickupSkipWhenUseless = true;
+
+        /// <summary>Story 043: a standing player takes a pickup when their body is within this distance of its centre, world units.</summary>
+        [Min(0.1f)] public float PickupRadius = 0.9f;
+
+        /// <summary>Story 043: seconds a pickup stays on the ground before it vanishes.</summary>
+        [Min(1f)] public float PickupLifetimeSeconds = 20f;
+
+        /// <summary>Story 043: it blinks during the last this many seconds of its life.</summary>
+        [Min(0f)] public float PickupBlinkSeconds = 5f;
+
+        /// <summary>Story 043: blinks per second while it blinks.</summary>
+        [Min(0.5f)] public float PickupBlinkHz = 4f;
+
+        /// <summary>Story 043: how see-through a blinking pickup gets at its faintest (0 to 1).</summary>
+        [Range(0f, 1f)] public float PickupBlinkMinAlpha = 0.2f;
+
+        /// <summary>Story 043: world width of each pickup's picture or square: x medkit, y power box, z repair part.</summary>
+        public Vector3 PickupSizes = new Vector3(0.7f, 0.7f, 0.7f);
+
+        /// <summary>Story 043: colour of each pickup (medkit, power box, repair part): the tint of the stand-in square and of its popup text. A real picture is drawn untinted.</summary>
+        public Color[] PickupColors =
+        {
+            new Color(0.3f, 0.85f, 0.35f, 1f),
+            new Color(1f, 0.6f, 0.15f, 1f),
+            new Color(0.35f, 0.65f, 1f, 1f),
+        };
+
+        /// <summary>Story 043: sorting order of pickups on the ground (below characters).</summary>
+        public int PickupSortingOrder = -1;
+
+        /// <summary>Story 043: how high, world units, a pickup bobs up and down (0 = still).</summary>
+        [Min(0f)] public float PickupBobHeight = 0.08f;
+
+        /// <summary>Story 043: bobs per second.</summary>
+        [Min(0f)] public float PickupBobHz = 0.8f;
+
+        /// <summary>Story 043: text that floats up from the player who took a pickup (medkit, power box, repair part). {0} is the heal points, the boost seconds, the wall percent.</summary>
+        public string[] PickupPopupFormats = { "+{0} HP", "Power boost {0}s", "Wall +{0}%" };
+
+        /// <summary>Story 043: font size of that text, reference pixels.</summary>
+        [Min(8)] public int PickupPopupFontSize = 26;
+
+        /// <summary>Story 043: seconds the text stays up.</summary>
+        [Min(0.1f)] public float PickupPopupSeconds = 1.2f;
+
+        /// <summary>Story 043: world units the text rises over its life.</summary>
+        public float PickupPopupRise = 1f;
+
+        /// <summary>Story 043: how high above the player's feet the text starts, world units.</summary>
+        public float PickupPopupStartY = 1.4f;
+
+        /// <summary>Story 043 test aid (<c>--drop</c>): distance between the pickups it puts on the ground, starting this far right of the host's player, world units.</summary>
+        [Min(0.5f)] public float PickupDebugSpacing = 1.6f;
 
         private static GameConfig _instance;
 

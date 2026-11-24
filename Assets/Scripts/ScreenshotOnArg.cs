@@ -52,6 +52,8 @@ public class ScreenshotOnArg : MonoBehaviour
         // Story 049: --place turret,barricade,mine,heal puts those slot defences in slots 0..n, free, when the host starts (names: turret,
         // barricade, mine, heal; unknown names are skipped). Use --cash n and --rest to buy through the shop instead.
         ReadPlaceArg();
+        // Story 043: --drop medkit|power|repair|all puts those pickups on the ground right of the host's player at start (absent in a normal run).
+        ReadDropArg();
         // Story 038: --character <1-4> makes the host pick and confirm that character (1 Olive Medic, 2 Desert Mechanic, 3 Slate Gunner,
         // 4 Graphite Guardian) as soon as its session starts. Give it to the host. Absent in a normal run.
         if (int.TryParse(Arg("--character"), out int character) && character >= 1) LastWave.Network.CharacterSelection.DebugHostCharacter = character - 1;
@@ -110,6 +112,29 @@ public class ScreenshotOnArg : MonoBehaviour
             }
         }
         if (kinds.Count > 0) LastWave.Defences.DefenceManager.DebugPlace = kinds;
+    }
+
+    static void ReadDropArg()
+    {
+        string value = Arg("--drop");
+        if (value == null) return;
+        var kinds = new System.Collections.Generic.List<LastWave.Items.PickupKind>();
+        foreach (var part in value.Split(','))
+        {
+            switch (part.Trim().ToLowerInvariant())
+            {
+                case "medkit": kinds.Add(LastWave.Items.PickupKind.Medkit); break;
+                case "power": case "powerbox": kinds.Add(LastWave.Items.PickupKind.PowerBox); break;
+                case "repair": kinds.Add(LastWave.Items.PickupKind.RepairPart); break;
+                case "all":
+                    kinds.Add(LastWave.Items.PickupKind.Medkit);
+                    kinds.Add(LastWave.Items.PickupKind.PowerBox);
+                    kinds.Add(LastWave.Items.PickupKind.RepairPart);
+                    break;
+                default: Debug.LogWarning($"--drop {part}: expected medkit|power|repair|all; skipped."); break;
+            }
+        }
+        if (kinds.Count > 0) LastWave.Items.PickupDrops.DebugDrop = kinds;
     }
 
     static string Arg(string name)
