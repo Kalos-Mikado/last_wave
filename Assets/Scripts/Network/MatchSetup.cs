@@ -14,18 +14,22 @@ namespace LastWave.Network
         /// <summary>Index into <see cref="GameConfig.Difficulties"/>; below 0 means <see cref="GameConfig.DefaultDifficultyIndex"/>.</summary>
         public int Difficulty;
 
-        /// <summary>Map 0 and the default difficulty: the start of a run.</summary>
-        public static MatchChoice Default => new MatchChoice { Map = 0, Difficulty = -1 };
+        /// <summary>Story 045: the mode, <see cref="MatchSetup.ModeRun"/> (0, the normal run) or <see cref="MatchSetup.ModeEndless"/> (1).</summary>
+        public int Mode;
+
+        /// <summary>Map 0, the default difficulty and the normal run: the start of a run.</summary>
+        public static MatchChoice Default => new MatchChoice { Map = 0, Difficulty = -1, Mode = MatchSetup.ModeRun };
 
         /// <inheritdoc />
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref Map);
             serializer.SerializeValue(ref Difficulty);
+            serializer.SerializeValue(ref Mode);
         }
 
         /// <inheritdoc />
-        public bool Equals(MatchChoice other) => Map == other.Map && Difficulty == other.Difficulty;
+        public bool Equals(MatchChoice other) => Map == other.Map && Difficulty == other.Difficulty && Mode == other.Mode;
     }
 
     /// <summary>
@@ -53,6 +57,12 @@ namespace LastWave.Network
     /// </example>
     public sealed class MatchSetup : NetworkBehaviour
     {
+        /// <summary>Story 045: <see cref="MatchChoice.Mode"/> of the normal run (<see cref="GameConfig.TotalLevels"/> levels, won by the last boss).</summary>
+        public const int ModeRun = 0;
+
+        /// <summary>Story 045: <see cref="MatchChoice.Mode"/> of Endless (no last level, no win).</summary>
+        public const int ModeEndless = 1;
+
         private readonly NetworkVariable<MatchChoice> _choice = new NetworkVariable<MatchChoice>(MatchChoice.Default);
 
         /// <summary>The live setup of the current session; null when none is spawned (not in a session).</summary>
@@ -70,6 +80,9 @@ namespace LastWave.Network
         /// </summary>
         public static int CommandLineDifficulty { get; set; } = -1;
 
+        /// <summary>Story 045: <c>--endless</c> was given on the command line (set by <c>ScreenshotOnArg</c>); the host starts in Endless. Clients ignore it.</summary>
+        public static bool CommandLineEndless { get; set; }
+
         // Domain reload is off in the editor: statics survive Stop/Play, so clear them at the start of every run.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -77,6 +90,7 @@ namespace LastWave.Network
             Instance = null;
             Changed = null;
             CommandLineDifficulty = -1;
+            CommandLineEndless = false;
         }
 
         /// <summary>The raw choice as synced (not clamped). Prefer the static resolvers, which also work with no session.</summary>
@@ -88,6 +102,7 @@ namespace LastWave.Network
             Instance = this;
             _choice.OnValueChanged += HandleChoiceChanged;
             if (IsServer && CommandLineDifficulty >= 0) ServerChooseDifficulty(CommandLineDifficulty);
+            if (IsServer && CommandLineEndless) ServerChooseMode(ModeEndless);
             Changed?.Invoke();
         }
 
@@ -124,6 +139,30 @@ namespace LastWave.Network
         }
 
         /// <summary>
+        /// Server only (story 045): sets the mode (<see cref="ModeRun"/> or <see cref="ModeEndless"/>); the map and difficulty stay. Call it before
+        /// <see cref="RoomService.StartGame"/>; the run reads it when it starts (and again on Restart). Returns false on a client or an unknown mode.
+        /// </summary>
+        /// <param name="mode"><see cref="ModeRun"/> or <see cref="ModeEndless"/>.</param>
+        public bool ServerChooseMode(int mode)
+        {
+            if (!IsServer) return false;
+            if (mode != ModeRun && mode != ModeEndless)
+            {
+                Debug.LogWarning($"MatchSetup: mode {mode} is unknown; choice ignored.");
+                return false;
+            }
+            var choice = _choice.Value;
+            choice.Mode = mode;
+            _choice.Value = choice;
+            Debug.Log($"MatchSetup: mode {(mode == ModeEndless ? "endless" : "run")}.");
+            return true;
+        }
+
+        /// <summary>Story 045: the current match is Endless (false with no session). Same value on every machine.</summary>
+        /// <param name="config">The game config (unused today; keeps the resolver signature uniform).</param>
+        public static bool IsEndless(GameConfig config) => Resolve(config).Mode == ModeEndless;
+
+        /// <summary>
         /// Server only (story 050): sets the map the run is on; every machine re-applies it through <see cref="Changed"/>.
         /// Returns false (and changes nothing) on a client or when the index is out of range.
         /// </summary>
@@ -152,6 +191,7 @@ namespace LastWave.Network
             int maps = config.Maps != null ? config.Maps.Length : 0;
             choice.Map = maps > 0 ? Mathf.Clamp(choice.Map, 0, maps - 1) : 0;
             choice.Difficulty = DifficultyIndexFor(config, choice.Difficulty);
+            choice.Mode = choice.Mode == ModeEndless ? ModeEndless : ModeRun;
             return choice;
         }
 

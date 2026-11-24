@@ -341,7 +341,7 @@ namespace LastWave.Player
         {
             if (!IsServer || !IsSpawned || State != PlayerState.Dead) return;
             if (GameOutcome.IsOver) return; // story 007: nobody respawns after the game ended
-            if (wave >= _config.TotalLevels) return; // last level of the run cleared: nothing respawns
+            if (wave >= _config.TotalLevels && !LastWave.Network.MatchSetup.IsEndless(_config)) return; // last level of a normal run cleared: nothing respawns (story 045: an Endless run has no last level)
 
             _health.ServerSetHealth(PlayerLifeRules.RespawnHealth(_health.MaxHealth, _config.RespawnHealthFraction));
             if (!SetState(PlayerState.Standing)) return;

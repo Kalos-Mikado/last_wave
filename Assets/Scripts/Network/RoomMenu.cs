@@ -50,6 +50,10 @@ namespace LastWave.Network
 
         // Story 027: the Free Play screen's difficulty, and the choice waiting to be sent to MatchSetup once the host is up.
         private int _freeDifficulty = -1;
+        private int _freeMode = -1;            // story 045: MatchSetup.ModeRun / ModeEndless chosen on the Play page; -1 = not set yet
+        private int _pendingMode;
+        private string _lobbyModeText, _lobbyModeFormat;   // the lobby's "Mode" line, rebuilt only when the mode or the config text changes
+        private int _lobbyMode = -1;
         private bool _pendingChoice;
         private int _pendingDifficulty;
         private string _lobbyMatchText;     // the lobby's "Difficulty" line, rebuilt only when the choice changes
@@ -100,6 +104,7 @@ namespace LastWave.Network
             if (setup == null || !setup.IsSpawned || !setup.IsServer) return;
             _pendingChoice = false;
             setup.ServerChooseDifficulty(_pendingDifficulty);
+            setup.ServerChooseMode(_pendingMode);
         }
 
         private void Awake()
@@ -189,6 +194,7 @@ namespace LastWave.Network
                     Field(config, _room.JoinCode ?? string.Empty); // a text field so the code can be copied
                     Label(config, $"Players: {_room.PlayerCount}/{config.MaxPlayers}", config.UiTextColor);
                     Label(config, LobbyMatchText(config), config.UiTextColor); // story 027: the host's difficulty
+                    Label(config, LobbyModeText(config), config.UiTextColor); // story 045: the host's mode
                     // Story 023 AC 6: another player confirmed the character I had selected; shown until I pick again.
                     var lobbySelection = CharacterSelection.Instance;
                     if (lobbySelection != null && NetworkManager.Singleton != null && lobbySelection.WasTaken(NetworkManager.Singleton.LocalClientId))
@@ -488,8 +494,20 @@ namespace LastWave.Network
             if (_freeDifficulty < 0 || _freeDifficulty >= difficulties.Length)
                 _freeDifficulty = Mathf.Clamp(config.DefaultDifficultyIndex, 0, Mathf.Max(0, difficulties.Length - 1));
 
+            if (_freeMode < 0) _freeMode = MatchSetup.CommandLineEndless ? MatchSetup.ModeEndless : MatchSetup.ModeRun; // --endless pre-selects Endless
+
             float scale = UiSkin.Scale;
             float gap = config.FreePlayChoiceGap * scale;
+
+            // Story 045: the mode row (Run / Endless) and its description, above the difficulty row.
+            Label(config, config.ModeTitleText, config.UiTextColor);
+            var modeRow = NextRow(config, config.MenuButtonHeight * scale);
+            float modeWidth = (modeRow.width - gap) * 0.5f;
+            if (ChoiceButton(config, new Rect(modeRow.x, modeRow.y, modeWidth, modeRow.height), config.ModeRunText, _freeMode == MatchSetup.ModeRun))
+                _freeMode = MatchSetup.ModeRun;
+            if (ChoiceButton(config, new Rect(modeRow.x + modeWidth + gap, modeRow.y, modeWidth, modeRow.height), config.ModeEndlessText, _freeMode == MatchSetup.ModeEndless))
+                _freeMode = MatchSetup.ModeEndless;
+            Label(config, _freeMode == MatchSetup.ModeEndless ? config.ModeEndlessDescription : config.ModeRunDescription, config.UiTextColor);
 
             Label(config, config.FreePlayDifficultyTitleText, config.UiTextColor);
             var row = NextRow(config, config.MenuButtonHeight * scale);
@@ -509,6 +527,7 @@ namespace LastWave.Network
         private void BeginHosting()
         {
             _pendingDifficulty = _freeDifficulty;
+            _pendingMode = _freeMode < 0 ? MatchSetup.ModeRun : _freeMode;
             _pendingChoice = true;
             _room.CreateRoom();
             if (_room.State == RoomState.Menu) _pendingChoice = false; // refused or failed at once; the message shows
@@ -545,6 +564,21 @@ namespace LastWave.Network
                 catch (System.FormatException) { _lobbyMatchText = _lobbyMatchFormat; }
             }
             return _lobbyMatchText;
+        }
+
+        // Story 045: the lobby's "Mode" text from the synced MatchSetup (same on every machine), cached per mode.
+        private string LobbyModeText(GameConfig config)
+        {
+            int mode = MatchSetup.Resolve(config).Mode;
+            if (_lobbyModeText == null || mode != _lobbyMode || !ReferenceEquals(_lobbyModeFormat, config.LobbyModeFormat))
+            {
+                _lobbyMode = mode;
+                _lobbyModeFormat = config.LobbyModeFormat;
+                string name = mode == MatchSetup.ModeEndless ? config.ModeEndlessText : config.ModeRunText;
+                try { _lobbyModeText = string.Format(_lobbyModeFormat, name); }
+                catch (System.FormatException) { _lobbyModeText = _lobbyModeFormat; }
+            }
+            return _lobbyModeText;
         }
 
         // Story 050: the How to Play lines with {0} replaced by the number of levels of a run. Cached, so OnGUI does not format strings every frame.

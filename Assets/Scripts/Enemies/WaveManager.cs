@@ -192,6 +192,55 @@ namespace LastWave.Enemies
         }
 
         /// <summary>
+        /// Story 045: how much stronger an Endless level is than level <paramref name="totalLevels"/>: 1 up to and including that
+        /// level, then 1 + growth x (level - totalLevels). Never falls as the level rises (a negative growth counts as 0).
+        /// </summary>
+        /// <param name="level">1-based level.</param>
+        /// <param name="totalLevels">Levels of one full run (<see cref="GameConfig.TotalLevels"/>).</param>
+        /// <param name="growth">Rise per level past the run (<see cref="GameConfig.EndlessGrowthPerLevel"/>).</param>
+        public static float EndlessFactor(int level, int totalLevels, float growth)
+        {
+            if (level <= totalLevels) return 1f;
+            return 1f + Mathf.Max(0f, growth) * (level - totalLevels);
+        }
+
+        /// <summary>
+        /// Story 045: the wave of an Endless level past the run. Shape (speed, edges, spawn interval, which special kinds) comes from
+        /// the map's table <paramref name="row"/>; enemy count and health are those of <paramref name="baseLevel"/> (the carried
+        /// last level of the run) times <paramref name="factor"/>, so a level is never easier than the one before. Each special kind
+        /// of the row gets max(its row count, its count at the base level) times the factor. A new object; inputs are not changed.
+        /// </summary>
+        /// <param name="row">The map's row for this level (difficulty and map strength applied).</param>
+        /// <param name="baseLevel">The last level of the run, climb across maps applied.</param>
+        /// <param name="factor">From <see cref="EndlessFactor"/>.</param>
+        public static WaveDefinition BuildEndlessLevel(WaveDefinition row, WaveDefinition baseLevel, float factor)
+        {
+            var specials = new List<SpecialSpawn>();
+            if (row.Specials != null)
+            {
+                foreach (var s in row.Specials)
+                {
+                    if (s == null || s.Count <= 0) continue;
+                    int baseCount = 0;
+                    if (baseLevel.Specials != null)
+                    {
+                        foreach (var b in baseLevel.Specials) if (b != null && b.Kind == s.Kind) baseCount = Mathf.Max(baseCount, b.Count);
+                    }
+                    specials.Add(new SpecialSpawn { Kind = s.Kind, Count = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(s.Count, baseCount) * factor)) });
+                }
+            }
+            return new WaveDefinition
+            {
+                Count = Mathf.Max(1, Mathf.RoundToInt(baseLevel.Count * factor)),
+                Speed = row.Speed,
+                Health = Mathf.Max(1, Mathf.RoundToInt(baseLevel.Health * factor)),
+                Edges = row.Edges,
+                SpawnInterval = row.SpawnInterval,
+                Specials = specials.ToArray(),
+            };
+        }
+
+        /// <summary>
         /// Story 036: a copy of <paramref name="source"/> for a room of more than one player: count and each special kind's count are
         /// multiplied by <paramref name="countMultiplier"/> and health by <paramref name="healthMultiplier"/> (rounded, never below 1 for
         /// an entry above 0). Speed, edges and spawn interval stay. The config is never modified.
@@ -327,6 +376,9 @@ namespace LastWave.Enemies
         private WaveDefinition[] _levelWaves;   // server: per level (row 0 = level 1), the map's row with the climb across maps applied
         private string _labelText, _labelFormat;   // the wave plate text, rebuilt only when it changes
         private int _labelWave = -1, _labelTotal = -1;
+        private bool _labelEndless;
+        private bool _endless;                  // every machine: story 045, the run is Endless (server: from MatchSetup at run start; clients: state message)
+        private float _levelHealthLift = 1f;    // server: story 045, health multiplier for specials and bosses of an Endless level past the run (1 otherwise)
         private string _announceText, _announceFormat;
         private int _announceFor = -1;
 
@@ -353,6 +405,9 @@ namespace LastWave.Enemies
 
         /// <summary>Story 050: levels in the run (<see cref="GameConfig.TotalLevels"/>, 30 by default).</summary>
         public int TotalWaves => _total;
+
+        /// <summary>Story 045: the run is Endless (no total, no win). Same value on every machine (clients: via the state message).</summary>
+        public bool IsEndless => _endless;
 
         private void Start()
         {
@@ -425,21 +480,36 @@ namespace LastWave.Enemies
         private IEnumerator RunWaves(int startLevel)
         {
             BuildPlan();
-            startLevel = Mathf.Clamp(startLevel, 1, _total);
-            if (MatchSetup.Instance != null) MatchSetup.Instance.ServerSetMap(_config.MapIndexForLevel(startLevel));
-            BroadcastState(); // the total may differ from what clients guessed
+            _endless = MatchSetup.IsEndless(_config); // story 045: read when the run starts, so Restart keeps the mode
+            startLevel = _endless ? Mathf.Max(1, startLevel) : Mathf.Clamp(startLevel, 1, _total);
+            if (MatchSetup.Instance != null) MatchSetup.Instance.ServerSetMap(_config.MapIndexForLevel(startLevel, _endless));
+            BroadcastState(); // the total and the mode may differ from what clients guessed
             yield return new WaitForSeconds(_config.FirstWaveDelaySeconds);
 
-            for (int level = startLevel; level <= _total; level++)
+            // Story 045: an Endless run has no last level; the loop only ends when the game does (ServerStopAndClear stops this coroutine).
+            for (int level = startLevel; _endless || level <= _total; level++)
             {
                 _wave = level;
                 BroadcastState();
                 OnWaveStarted?.Invoke(level);
 
-                int map = _config.MapIndexForLevel(level);
+                int map = _config.MapIndexForLevel(level, _endless); // Endless: wraps back to map 1 after the last map
                 var rows = _mapWaves[map];
                 int row = Mathf.Min((level - 1) % _config.LevelsPerMap, rows.Length - 1); // 0-based row of the map's table
-                var definition = WavePlanner.GetWave(_levelWaves, level); // the map's row, raised so it never drops below the level before
+                WaveDefinition definition;
+                _levelHealthLift = 1f;
+                if (_endless && level > _total)
+                {
+                    // Story 045: past the run: the map's row shapes the level, the carried level-30 numbers times the growth set the strength.
+                    float factor = WavePlanner.EndlessFactor(level, _total, _config.EndlessGrowthPerLevel);
+                    definition = WavePlanner.BuildEndlessLevel(rows[row], _levelWaves[_total - 1], factor);
+                    // Specials and bosses are scaled by their own map's strength; lift them to the last map's, then by the growth.
+                    _levelHealthLift = _config.MapStrength(_config.MapIndexForLevel(_total)) / _config.MapStrength(map) * factor;
+                }
+                else
+                {
+                    definition = WavePlanner.GetWave(_levelWaves, level); // the map's row, raised so it never drops below the level before
+                }
 
                 // Story 036: players counted at the start of the level (someone who left counts from the next level on).
                 int players = _network != null && _network.IsListening ? Mathf.Max(1, _network.ConnectedClientsIds.Count) : 1;
@@ -481,7 +551,7 @@ namespace LastWave.Enemies
                 }
 
                 if (bossEndsLevel) DespawnEscorts(); // the boss is dead: nothing keeps attacking
-                if (level == _total)
+                if (!_endless && level == _total)
                 {
                     // Story 026: the win is raised BEFORE the last OnWaveCleared, so GameOutcome.IsOver is already true when
                     // the rest listeners (full heal, respawn, upgrade cards) hear it and they skip the rest. They also compare
@@ -492,10 +562,10 @@ namespace LastWave.Enemies
                     OnWaveCleared?.Invoke(level);
                     yield break;
                 }
-                OnWaveCleared?.Invoke(level);
+                OnWaveCleared?.Invoke(level); // story 045: the rest listeners skip the last level of a normal run only, never in Endless
                 yield return new WaitForSeconds(_config.WaveRestSeconds);
 
-                int nextMap = _config.MapIndexForLevel(level + 1);
+                int nextMap = _config.MapIndexForLevel(level + 1, _endless);
                 if (nextMap != map) yield return RunMapChange(nextMap);
             }
         }
@@ -583,14 +653,14 @@ namespace LastWave.Enemies
             var difficulty = MatchSetup.CurrentDifficulty(_config);
             float strength = _config.MapStrength(map); // the level's map, also without a session
             SpawnAt(edge, along, row.Speed * difficulty.SpeedMultiplier,
-                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier * strength * _playerHealthMultiplier)), kind, 1f, row.PlayerDamage, row.BaseDamage);
+                Mathf.Max(1, Mathf.RoundToInt(row.Health * difficulty.HealthMultiplier * strength * _playerHealthMultiplier * _levelHealthLift)), kind, 1f, row.PlayerDamage, row.BaseDamage);
         }
 
         // Same enemy prefab as every wave enemy; only the numbers differ.
         private Enemy SpawnBoss(BossDefinition boss)
         {
             var edge = WavePlanner.EdgeForSpawn(boss.Edge, 0);
-            return SpawnAt(edge, 0f, boss.Speed, Mathf.Max(1, Mathf.RoundToInt(boss.Health * _playerHealthMultiplier)), boss.Kind, boss.Size, boss.PlayerDamage, boss.BaseDamage); // story 036: health only
+            return SpawnAt(edge, 0f, boss.Speed, Mathf.Max(1, Mathf.RoundToInt(boss.Health * _playerHealthMultiplier * _levelHealthLift)), boss.Kind, boss.Size, boss.PlayerDamage, boss.BaseDamage); // story 036: health only
         }
 
         private Enemy SpawnAt(SpawnEdges edge, float along, float speed, int health, EnemyKind kind = EnemyKind.Normal,
@@ -633,11 +703,12 @@ namespace LastWave.Enemies
 
         private FastBufferWriter CreateStateWriter()
         {
-            var writer = new FastBufferWriter(sizeof(int) * 4, Allocator.Temp);
+            var writer = new FastBufferWriter(sizeof(int) * 5, Allocator.Temp);
             writer.WriteValueSafe(_wave);
             writer.WriteValueSafe(_total);
             writer.WriteValueSafe(_allCleared ? 1 : 0);
             writer.WriteValueSafe(_announceMap);
+            writer.WriteValueSafe(_endless ? 1 : 0); // story 045
             return writer;
         }
 
@@ -648,6 +719,8 @@ namespace LastWave.Enemies
             payload.ReadValueSafe(out int cleared);
             _allCleared = cleared != 0;
             payload.ReadValueSafe(out _announceMap);
+            payload.ReadValueSafe(out int endless);
+            _endless = endless != 0;
         }
 
         private void OnGUI()
@@ -672,11 +745,13 @@ namespace LastWave.Enemies
         // Story 050: "Level n / total", rebuilt only when the level, the total or the config text changes (not per frame).
         private string LevelText()
         {
-            if (_labelText == null || _labelWave != _wave || _labelTotal != _total || !ReferenceEquals(_labelFormat, _config.LevelLabelFormat))
+            string format = _endless ? _config.EndlessLevelLabelFormat : _config.LevelLabelFormat; // story 045: Endless shows no total
+            if (_labelText == null || _labelWave != _wave || _labelTotal != _total || _labelEndless != _endless || !ReferenceEquals(_labelFormat, format))
             {
                 _labelWave = _wave;
                 _labelTotal = _total;
-                _labelFormat = _config.LevelLabelFormat;
+                _labelEndless = _endless;
+                _labelFormat = format;
                 try { _labelText = string.Format(_labelFormat, _wave, _total); }
                 catch (FormatException) { _labelText = _labelFormat; }
             }

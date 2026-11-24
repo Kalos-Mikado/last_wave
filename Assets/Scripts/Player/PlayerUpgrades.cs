@@ -281,7 +281,7 @@ namespace LastWave.Player
         private void HandleWaveCleared(int wave)
         {
             if (!IsServer || !IsSpawned || GameOutcome.IsOver) return;
-            if (wave >= Config.TotalLevels) return;
+            if (wave >= Config.TotalLevels && !LastWave.Network.MatchSetup.IsEndless(Config)) return; // story 045: an Endless run has no last level
 
             _serverOfferCount = UpgradeRules.Deal(Config.Upgrades, Config.UpgradeChoicesPerRest, _serverOffer, _scratch);
             if (_serverOfferCount == 0) return;

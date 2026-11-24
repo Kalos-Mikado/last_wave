@@ -24,6 +24,8 @@ public class ScreenshotOnArg : MonoBehaviour
         // Story 026: --difficulty easy|medium|hard picks the difficulty the host plays (applied by the host's MatchSetup when its
         // session starts; a client ignores it). The Free Play page (story 027) is the real menu.
         ReadMatchArgs();
+        // Story 045: --endless makes the host start in Endless (no win; the map wraps 3 -> 1). Combine with --start-level 31 to see a level past 30.
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--endless") >= 0) LastWave.Network.MatchSetup.CommandLineEndless = true;
         // Story 034: --swarm <count> makes every wave spawn <count> enemies (0.1 s apart). Story 050: --start-level <n> starts the host's
         // run at level n (the map follows: levels 11-20 are map 2, 21-30 map 3; the boss of that level comes with it); --start-wave is
         // the same argument under its old name. Host-side and absent in a normal run.

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LastWave.Config;
+using LastWave.Enemies;
 using LastWave.Flow;
 using LastWave.Network;
 using Unity.Netcode;
@@ -62,11 +63,45 @@ namespace LastWave.UI
         private const int GuiDepth = -1000;
 
         private RoomService _room;
+        private WaveManager _waves;
+
+        // Story 045: the Endless loss lines, built once per game over (not per OnGUI call). Reached comes from the synced level on every
+        // machine; best / new record only on the host, whose PlayerPrefs hold the record.
+        private bool _endlessCached;
+        private int _cachedReached;
+        private string _reachedText, _bestText;
+        private bool _newRecord;
+
+        private void BuildEndlessLines(GameConfig config, bool isHost, int reached)
+        {
+            _endlessCached = true;
+            _cachedReached = reached;
+            _reachedText = FormatLine(config.EndReachedFormat, reached);
+            _bestText = null;
+            _newRecord = false;
+            if (!isHost) return; // clients do not see a best: the record is saved on the host's machine only
+            string key = string.Format(config.EndlessBestKeyFormat, MatchSetup.CurrentDifficulty(config).DisplayName);
+            int best = PlayerPrefs.GetInt(key, 0);
+            if (reached > best)
+            {
+                best = reached;
+                _newRecord = true;
+                PlayerPrefs.SetInt(key, best);
+                PlayerPrefs.Save();
+            }
+            _bestText = FormatLine(config.EndBestFormat, best);
+        }
+
+        private static string FormatLine(string format, int value)
+        {
+            try { return string.Format(format, value); }
+            catch (System.FormatException) { return format; }
+        }
 
         private void OnGUI()
         {
             var outcome = GameOutcome.Current;
-            if (outcome == null || outcome.Result == GameResult.None) return;
+            if (outcome == null || outcome.Result == GameResult.None) { _endlessCached = false; return; }
 
             GUI.depth = GuiDepth; // every OnGUI call, layout and repaint alike
             var config = GameConfig.Instance;
@@ -78,6 +113,12 @@ namespace LastWave.UI
             bool busy = _room != null && _room.State == RoomState.Busy; // leaving: no second click
 
             bool win = outcome.Result == GameResult.Win;
+
+            // Story 045: Endless has no win; a loss also shows the level reached (and, on the host, the best and a new record).
+            if (_waves == null) _waves = FindFirstObjectByType<WaveManager>();
+            bool endlessLoss = !win && _waves != null && _waves.IsEndless;
+            if (endlessLoss && (!_endlessCached || _cachedReached != _waves.CurrentWave)) BuildEndlessLines(config, isHost, _waves.CurrentWave);
+            int endlessLines = !endlessLoss ? 0 : 1 + (isHost ? 1 : 0) + (_newRecord ? 1 : 0);
             bool repaint = Event.current.type == EventType.Repaint;
             if (repaint)
             {
@@ -97,11 +138,12 @@ namespace LastWave.UI
             float refGap = config.EndSpacing;
             float refCause = win ? 0f : config.EndCauseFontSize * 1.5f + refGap;
             float refInfo = config.EndInfoFontSize * 1.6f;
+            float refEndless = endlessLines * refInfo + (endlessLines > 0 ? refGap : 0f);
             float refRestart = isHost ? config.EndButtonSize.y : refInfo;
             float refTable = rowCount > 0
                 ? config.EndTableRowHeight * (1 + rowCount) + (awardCount > 0 ? refGap * 0.5f + awardCount * config.EndAwardLineHeight : 0f) + refGap
                 : 0f;
-            float refTotal = config.EndBannerHeight + refGap + refCause + refTable + refRestart + refGap + config.EndButtonSize.y;
+            float refTotal = config.EndBannerHeight + refGap + refCause + refEndless + refTable + refRestart + refGap + config.EndButtonSize.y;
             float fit = Mathf.Min(1f, Screen.height * config.EndMaxStackFraction / (refTotal * UiSkin.Scale));
             int FontPx(int size) => Mathf.Max(1, Mathf.RoundToInt(size * fit));
 
@@ -128,6 +170,26 @@ namespace LastWave.UI
                 UiSkin.Label(new Rect(0f, y, Screen.width, causeLine), cause, FontPx(config.EndCauseFontSize), TextAnchor.MiddleCenter,
                     config.EndTextColor, FontStyle.Bold);
                 y += causeHeight;
+            }
+
+            if (endlessLines > 0)
+            {
+                float line = refInfo * s;
+                UiSkin.Label(new Rect(0f, y, Screen.width, line), _reachedText, FontPx(config.EndInfoFontSize), TextAnchor.MiddleCenter,
+                    config.EndTextColor, FontStyle.Bold);
+                y += line;
+                if (_bestText != null)
+                {
+                    UiSkin.Label(new Rect(0f, y, Screen.width, line), _bestText, FontPx(config.EndInfoFontSize), TextAnchor.MiddleCenter, config.EndTextColor);
+                    y += line;
+                }
+                if (_newRecord)
+                {
+                    UiSkin.Label(new Rect(0f, y, Screen.width, line), config.EndNewRecordText, FontPx(config.EndInfoFontSize), TextAnchor.MiddleCenter,
+                        config.EndAwardColor, FontStyle.Bold);
+                    y += line;
+                }
+                y += gap;
             }
 
             if (rowCount > 0)

@@ -651,6 +651,60 @@ namespace LastWave.Config
             return Mathf.Clamp((Mathf.Max(1, level) - 1) / Mathf.Max(1, LevelsPerMap), 0, maps - 1);
         }
 
+        /// <summary>
+        /// Story 045: the map a 1-based level is played on. With <paramref name="endless"/> the maps repeat after the last one:
+        /// ((level - 1) / <see cref="LevelsPerMap"/>) % number of maps; otherwise the same as <see cref="MapIndexForLevel(int)"/>.
+        /// </summary>
+        /// <param name="level">1-based level number.</param>
+        /// <param name="endless">The run is Endless.</param>
+        public int MapIndexForLevel(int level, bool endless)
+        {
+            if (!endless) return MapIndexForLevel(level);
+            int maps = Mathf.Max(1, Maps != null ? Maps.Length : 1);
+            return ((Mathf.Max(1, level) - 1) / Mathf.Max(1, LevelsPerMap)) % maps;
+        }
+
+        // ---- Story 045: Endless mode (design/game-brief.md Feature 45) ----
+
+        /// <summary>
+        /// Story 045: Endless strength growth per level past the first full run. A level L above <see cref="TotalLevels"/> has the enemy count
+        /// and health (specials and bosses too) of the last level of the run times 1 + this x (L - TotalLevels): 0.05 = 5% more per level. 0 = no growth.
+        /// </summary>
+        [Min(0f)] public float EndlessGrowthPerLevel = 0.05f;
+
+        /// <summary>Story 045: wave plate text in Endless; {0} is the current level (no total).</summary>
+        public string EndlessLevelLabelFormat = "Level {0}";
+
+        /// <summary>Story 045: heading above the mode buttons on the Play page.</summary>
+        public string ModeTitleText = "Choose a mode";
+
+        /// <summary>Story 045: button for the normal run of <see cref="TotalLevels"/> levels.</summary>
+        public string ModeRunText = "Run (30 levels)";
+
+        /// <summary>Story 045: button for Endless.</summary>
+        public string ModeEndlessText = "Endless";
+
+        /// <summary>Story 045: one-line description under the mode buttons when the normal run is chosen.</summary>
+        public string ModeRunDescription = "Beat all the levels and the last boss to win.";
+
+        /// <summary>Story 045: one-line description under the mode buttons when Endless is chosen.</summary>
+        public string ModeEndlessDescription = "No end. The enemies keep getting stronger. Go as far as you can.";
+
+        /// <summary>Story 045: lobby line showing the mode; {0} is the mode button text.</summary>
+        public string LobbyModeFormat = "Mode: {0}";
+
+        /// <summary>Story 045: loss screen line in Endless; {0} is the level reached.</summary>
+        public string EndReachedFormat = "You reached level {0}";
+
+        /// <summary>Story 045: loss screen line (host only) with the saved best; {0} is the best level.</summary>
+        public string EndBestFormat = "Best: {0}";
+
+        /// <summary>Story 045: loss screen line (host only) when the level reached beats the saved best.</summary>
+        public string EndNewRecordText = "New record!";
+
+        /// <summary>Story 045: PlayerPrefs key of the host's best Endless level; {0} is the difficulty name, so each difficulty has its own record.</summary>
+        public string EndlessBestKeyFormat = "LastWave.EndlessBest.{0}";
+
         /// <summary>Story 050: enemy strength added per map passed: the wave counts and health of map n (0-based) are multiplied by 1 + this x n, on top of the difficulty. 0 = every map's table as written.</summary>
         [Min(0f)] public float MapStrengthStep = 0.5f;
 

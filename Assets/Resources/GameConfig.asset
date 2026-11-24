@@ -39,6 +39,19 @@ MonoBehaviour:
   FirstWaveDelaySeconds: 20
   WaveRestSeconds: 15
   LevelsPerMap: 10
+  EndlessGrowthPerLevel: 0.05
+  EndlessLevelLabelFormat: Level {0}
+  ModeTitleText: Choose a mode
+  ModeRunText: Run (30 levels)
+  ModeEndlessText: Endless
+  ModeRunDescription: Beat all the levels and the last boss to win.
+  ModeEndlessDescription: No end. The enemies keep getting stronger. Go as far as
+    you can.
+  LobbyModeFormat: 'Mode: {0}'
+  EndReachedFormat: You reached level {0}
+  EndBestFormat: 'Best: {0}'
+  EndNewRecordText: New record!
+  EndlessBestKeyFormat: LastWave.EndlessBest.{0}
   MapStrengthStep: 0.5
   LevelCarryGrowth: 0.03
   GroupHelpMultipliers:

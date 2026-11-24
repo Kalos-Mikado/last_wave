@@ -236,7 +236,7 @@ namespace LastWave.Player
         {
             if (!IsServer || !IsSpawned || !_config.FullHealOnWaveCleared) return;
             if (!IsStanding || GameOutcome.IsOver) return;
-            if (wave >= _config.TotalLevels) return; // last level of the run: no rest follows, the game is ending
+            if (wave >= _config.TotalLevels && !LastWave.Network.MatchSetup.IsEndless(_config)) return; // last level of a normal run: no rest follows, the game is ending (story 045: an Endless run has no last level)
             ServerSetHealth(MaxHealth);
             ResetRegen();
         }
