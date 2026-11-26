@@ -644,7 +644,7 @@ MonoBehaviour:
     EnemyNormalSheet: {fileID: 2800000, guid: 0228279d657654645954b7890f767390, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: e82d12679289f784693cddb32a2bc71e, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: 3ffd05cd9f06adb4aa3bac999fa16c42, type: 3}
-    AcidTexture: {fileID: 0}
+    AcidTexture: {fileID: 2800000, guid: a3d61420099eab04eb7ace8372450520, type: 3}
     Fit: 0
     TopBandFraction: 0.098
     BottomBandFraction: 0.116
@@ -670,7 +670,99 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
-    Specials: []
+    Specials:
+    - Kind: 3
+      Sheet: {fileID: 2800000, guid: 8626785466505b54ea578cd179e6482a, type: 3}
+      Look:
+        PixelsPerUnit: 172
+        FeetGapPixels: 43
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 4.2
+      Health: 15
+      PlayerDamage: 6
+      BaseDamage: 4
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 15
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 4
+      Sheet: {fileID: 2800000, guid: e1889513ce47a8f4bb2e552aca4a8892, type: 3}
+      Look:
+        PixelsPerUnit: 186
+        FeetGapPixels: 41
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 1
+      Speed: 1.4
+      Health: 15
+      PlayerDamage: 10
+      BaseDamage: 8
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 5
+      Sheet: {fileID: 2800000, guid: 6564ae5bdbbe2e04984c842e671a9835, type: 3}
+      Look:
+        PixelsPerUnit: 168
+        FeetGapPixels: 43
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 1.2
+      Health: 25
+      PlayerDamage: 25
+      BaseDamage: 40
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 6
+      Sheet: {fileID: 2800000, guid: 07c27500f07d6ae488082e55845ae5b1, type: 3}
+      Look:
+        PixelsPerUnit: 184
+        FeetGapPixels: 33
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 0.7
+      Speed: 0.9
+      Health: 150
+      PlayerDamage: 15
+      BaseDamage: 12
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
   Difficulties:
   - DisplayName: Easy
     HealthMultiplier: 0.75

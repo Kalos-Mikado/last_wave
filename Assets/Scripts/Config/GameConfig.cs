@@ -1375,6 +1375,9 @@ namespace LastWave.Config
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 54f, ColliderSize = new Vector2(0.9f, 0.53f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 178f, FeetGapPixels = 29f, ColliderSize = new Vector2(0.9f, 1.03f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 230f, FeetGapPixels = 26f, ColliderSize = new Vector2(0.9f, 0.82f), AnimationSpeed = 0.45f },
+                    // Story 033: map 3's own copy of the four specials (same numbers as map 1 to start; tune per map). The Sheet is
+                    // filled by LastWaveSetup from Assets/Art/Enemies/Map3/{kind}.png; until that file exists map 1's picture and look are used.
+                    Specials = DefaultMap1Specials(),
                 },
             };
         }
