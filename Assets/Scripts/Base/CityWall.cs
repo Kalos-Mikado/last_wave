@@ -9,7 +9,7 @@ namespace LastWave.Base
     /// <summary>
     /// Story 048 (Brief MVP feature 48): the look and the solid box of the city wall at the far left, on the same object as
     /// <see cref="BaseHealth"/> (which owns the health and calls <see cref="SetLook"/>). The wall is a vertical stack of one
-    /// segment picture (the gate picture once, in the middle row) filling the playfield between the rock bands exactly (the
+    /// segment picture filling the playfield between the rock bands exactly (the
     /// same band fractions <see cref="MapWalls"/> uses): the segments are spread evenly from the bottom edge to the top edge,
     /// each <see cref="GameConfig.WallSegmentHeight"/> tall, overlapping by at least <see cref="GameConfig.WallSegmentOverlap"/>.
     /// Each picture's FRONT FACE (the right edge of its opaque pixels, traced once from the alpha) sits at
@@ -32,7 +32,6 @@ namespace LastWave.Base
         [SerializeField] private MapBackground _map;
         [SerializeField] private Material _material;
         [SerializeField] private Texture2D _segmentTexture;
-        [SerializeField] private Texture2D _gateTexture;
         [SerializeField] private Texture2D _damagedTexture;
         [SerializeField] private Texture2D _destroyedTexture;
 
@@ -41,7 +40,7 @@ namespace LastWave.Base
         private BoxCollider2D _box;
         private int _look;
 
-        /// <summary>Which look is shown: 0 normal (and the gate), 1 damaged, 2 destroyed.</summary>
+        /// <summary>Which look is shown: 0 normal, 1 damaged, 2 destroyed.</summary>
         public int Look => _look;
 
         private void Awake()
@@ -68,7 +67,7 @@ namespace LastWave.Base
         }
 
         /// <summary>Shows a look on every segment.</summary>
-        /// <param name="look">0 normal (gate in the middle row), 1 damaged, 2 destroyed.</param>
+        /// <param name="look">0 normal, 1 damaged, 2 destroyed.</param>
         public void SetLook(int look)
         {
             _look = Mathf.Clamp(look, 0, 2);
@@ -118,20 +117,12 @@ namespace LastWave.Base
 
         private void ApplyLook()
         {
-            int gateRow = GameConfig.Instance.WallUseGate && _segments.Count > 0 ? CountActive() / 2 : -1; // -1: no gate row
             for (int i = 0; i < _segments.Count; i++)
             {
-                var texture = _look == 1 ? _damagedTexture : _look == 2 ? _destroyedTexture : i == gateRow ? _gateTexture : _segmentTexture;
+                var texture = _look == 1 ? _damagedTexture : _look == 2 ? _destroyedTexture : _segmentTexture;
                 var sprite = GetSprite(texture);
                 if (sprite != null) _segments[i].sprite = sprite;
             }
-        }
-
-        private int CountActive()
-        {
-            int n = 0;
-            for (int i = 0; i < _segments.Count; i++) if (_segments[i].gameObject.activeSelf) n++;
-            return n;
         }
 
         // A sprite made once per picture: pixels per unit from the segment height, pivot on the front face at mid height.

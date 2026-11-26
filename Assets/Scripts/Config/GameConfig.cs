@@ -976,10 +976,7 @@ namespace LastWave.Config
         /// <summary>Story 048: true = the wall runs the whole map picture height (to the top and bottom screen edges); false = only the walkable playfield between the rock bands.</summary>
         public bool WallFullHeight = true;
 
-        /// <summary>Story 048: true = the middle segment uses the gate picture; false = every segment is the plain wall (the user's 2026-11-23 wall has no gate).</summary>
-        public bool WallUseGate = false;
-
-        /// <summary>Story 048: the wall shows the damaged look at or below this fraction of <see cref="BaseMaxHealth"/> (above it: normal/gate segments).</summary>
+        /// <summary>Story 048: the wall shows the damaged look at or below this fraction of <see cref="BaseMaxHealth"/> (above it: normal segments).</summary>
         [Range(0f, 1f)] public float WallDamagedThreshold = 0.66f;
 
         /// <summary>Story 048: the wall shows the destroyed look at or below this fraction of <see cref="BaseMaxHealth"/>.</summary>

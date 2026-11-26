@@ -52,16 +52,17 @@ namespace LastWave.EditorTools
         private static readonly string[] PickupArtFiles = { "pickup-medkit.png" }; // story 043: medkit only (2026-11-27)
         private static readonly string[] PickupTextureFields = { "_medkitTexture" };
         private static GameObject _pickupPrefab;                                              // story 043: set in Run for BuildScene (PickupDrops needs it)
-        private static readonly string[] WallTexturePaths =   // story 048: segment, gate, damaged, destroyed
+        private static readonly string[] WallTexturePaths =   // story 048: segment, damaged, destroyed (the gate picture was removed 2026-11-27)
         {
-            "Assets/Art/Base/wall-segment.png", "Assets/Art/Base/wall-gate.png",
-            "Assets/Art/Base/wall-damaged.png", "Assets/Art/Base/wall-destroyed.png",
+            "Assets/Art/Base/wall-segment.png", "Assets/Art/Base/wall-damaged.png", "Assets/Art/Base/wall-destroyed.png",
         };
-        private static readonly string[] WallTextureFields = { "_segmentTexture", "_gateTexture", "_damagedTexture", "_destroyedTexture" };
+        private static readonly string[] WallTextureFields = { "_segmentTexture", "_damagedTexture", "_destroyedTexture" };
         private const string Map1TexturePath = "Assets/Art/Maps/map1.png"; // story 015
-        private const string PlayerBodySheetPath = "Assets/Art/Player/player-body.png"; // story 019: idle, walk, hurt (no arms), repair
-        private const string PlayerSheetBPath = "Assets/Art/Player/player-b.png"; // story 013: (unused), down, death, get up
-        private const string PlayerArmTexturePath = "Assets/Art/Player/player-arms-rifle.png"; // story 019: arm + rifle, turns at the shoulder
+        // The default set: the first colour set (olive) since the white set was removed 2026-11-27. It is the prefab's
+        // fallback when a set is missing a picture, the source of every player's hitbox, and the size the others are checked against.
+        private const string PlayerBodySheetPath = "Assets/Art/Player/olive/player-body-olive.png"; // story 019: idle, walk, hurt (no arms), repair
+        private const string PlayerSheetBPath = "Assets/Art/Player/olive/player-b-olive.png"; // story 013: (unused), down, death, get up
+        private const string PlayerArmTexturePath = "Assets/Art/Player/olive/player-arms-rifle-olive.png"; // story 019: arm + rifle, turns at the shoulder
         private const string MuzzleFlashTexturePath = "Assets/Art/Player/muzzle-flash.png";    // story 019: 2 x 2 flash frames
         private const string GunPreviewFolder = "../production/qa/evidence/story-019-separate-gun"; // story 019: offline composite check
         private const string PlayerArtFolder = "Assets/Art/Player"; // story 020: character sets live in <ArtFolder> subfolders
@@ -220,14 +221,14 @@ namespace LastWave.EditorTools
         // which Windows uses for LastWave.exe. Saved into ProjectSettings.asset.
         // Story 020: fills each character set's EMPTY texture references from Assets/Art/Player/<ArtFolder>/ (a reference
         // set by hand is kept; extra sets added in the asset are filled too). A missing file is a warning, not a failure: the
-        // game falls back to the white set for that slot. The arm gets Read/Write like the white one (tight mesh, story 019);
-        // the body does not need it because the hitbox is traced from the white body. Sizes are checked against the white set.
+        // game falls back to the default (olive) set for that slot. The arm gets Read/Write (tight mesh, story 019);
+        // the body does not need it because the hitbox is traced from the default body. Sizes are checked against the default set.
         private static void AssignCharacterArt(GameConfig config)
         {
             if (config.Characters == null) return;
-            var whiteBody = LoadTexture(PlayerBodySheetPath);
-            var whiteArm = LoadTexture(PlayerArmTexturePath);
-            var whiteB = LoadTexture(PlayerSheetBPath);
+            var defaultBody = LoadTexture(PlayerBodySheetPath);
+            var defaultArm = LoadTexture(PlayerArmTexturePath);
+            var defaultB = LoadTexture(PlayerSheetBPath);
             foreach (var set in config.Characters)
             {
                 if (set == null || string.IsNullOrEmpty(set.ArtFolder)) continue;
@@ -235,9 +236,9 @@ namespace LastWave.EditorTools
                 string armPath = $"{folder}/player-arms-rifle-{set.ArtFolder}.png";
                 string readablePath = set.ArmTexture != null ? AssetDatabase.GetAssetPath(set.ArmTexture) : armPath;
                 if (AssetImporter.GetAtPath(readablePath) is TextureImporter) EnsureReadable(readablePath);
-                set.BodySheet = FillCharacterTexture(set, set.BodySheet, $"{folder}/player-body-{set.ArtFolder}.png", whiteBody);
-                set.ArmTexture = FillCharacterTexture(set, set.ArmTexture, armPath, whiteArm);
-                set.SheetB = FillCharacterTexture(set, set.SheetB, $"{folder}/player-b-{set.ArtFolder}.png", whiteB);
+                set.BodySheet = FillCharacterTexture(set, set.BodySheet, $"{folder}/player-body-{set.ArtFolder}.png", defaultBody);
+                set.ArmTexture = FillCharacterTexture(set, set.ArmTexture, armPath, defaultArm);
+                set.SheetB = FillCharacterTexture(set, set.SheetB, $"{folder}/player-b-{set.ArtFolder}.png", defaultB);
             }
             EditorUtility.SetDirty(config);
         }
@@ -297,13 +298,13 @@ namespace LastWave.EditorTools
             var texture = current != null ? current : AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (texture == null)
             {
-                Debug.LogWarning($"LastWaveSetup: character '{set.DisplayName}' has no {path}; that slot will use the white set.");
+                Debug.LogWarning($"LastWaveSetup: character '{set.DisplayName}' has no {path}; that slot will use the default set.");
                 return null;
             }
             string size = $"{texture.width}x{texture.height}";
             if (texture.width != white.width || texture.height != white.height)
             {
-                Debug.LogWarning($"LastWaveSetup: character '{set.DisplayName}' {texture.name} is {size}, the white {white.name} is " +
+                Debug.LogWarning($"LastWaveSetup: character '{set.DisplayName}' {texture.name} is {size}, the default {white.name} is " +
                                  $"{white.width}x{white.height}; frames, shoulder and muzzle pixels will not line up.");
             }
             else
@@ -466,7 +467,7 @@ namespace LastWave.EditorTools
         }
 
         /// <summary>
-        /// Story 020 offline check: one column per picture set (white, then <see cref="GameConfig.Characters"/>); top row idle
+        /// Story 020 offline check: one column per picture set (<see cref="GameConfig.Characters"/>); top row idle
         /// frame 1 with the arm at aim 0 (same math as <see cref="PreviewGun"/>), bottom row the lying downed frame with
         /// <see cref="GameConfig.DownedTint"/>. Logs each arm's opaque bounds to show the sets line up. Writes
         /// <c>production/qa/evidence/story-020-player-colour-sprites/offline-colours.png</c>. Run after <see cref="Run"/>.
@@ -475,10 +476,7 @@ namespace LastWave.EditorTools
         public static void PreviewColours()
         {
             var config = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigPath);
-            var sets = new System.Collections.Generic.List<(string name, Texture2D body, Texture2D arm, Texture2D b)>
-            {
-                ("White", LoadTexture(PlayerBodySheetPath), LoadTexture(PlayerArmTexturePath), LoadTexture(PlayerSheetBPath)),
-            };
+            var sets = new System.Collections.Generic.List<(string name, Texture2D body, Texture2D arm, Texture2D b)>();
             foreach (var c in config.Characters)
             {
                 if (c.BodySheet == null || c.ArmTexture == null || c.SheetB == null) throw new System.InvalidOperationException($"ColourPreview: set {c.DisplayName} incomplete.");

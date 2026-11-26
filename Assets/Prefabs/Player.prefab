@@ -296,11 +296,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastWave.Player.PlayerAnimator
   ShowTopMostFoldoutHeaderGroup: 1
   _renderer: {fileID: 7285249198182559348}
-  _bodySheet: {fileID: 2800000, guid: 56e3f3de2ad7748418d3f001dfd97740, type: 3}
-  _sheetB: {fileID: 2800000, guid: df583fb3af9d33341be585f0ea66d74b, type: 3}
+  _bodySheet: {fileID: 2800000, guid: e968aa8f0caac744481e0ff0b547bee5, type: 3}
+  _sheetB: {fileID: 2800000, guid: a1f0d458a4d279c4296cbb6f7ca57584, type: 3}
   _armRenderer: {fileID: 6112022290889986179}
   _flashRenderer: {fileID: 1788993618487472601}
-  _armTexture: {fileID: 2800000, guid: 28a7f699af605d34abd05e06fa0e9a92, type: 3}
+  _armTexture: {fileID: 2800000, guid: 783b3fcfefacc784985cca349266b652, type: 3}
   _flashTexture: {fileID: 2800000, guid: 1dd684ab9d162fe46a7f217a98f19648, type: 3}
 --- !u!114 &8926447317855157017
 MonoBehaviour:

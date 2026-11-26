@@ -48,7 +48,7 @@ namespace LastWave.Player
             new System.Collections.Generic.Dictionary<(int, float, Vector2), Sprite>();
 
         [SerializeField] private SpriteRenderer _renderer;
-        // Story 020: these three are the white set, the fallback when a slot's colour set (GameConfig.Characters) is incomplete.
+        // Story 020: these three are the default set (olive since 2026-11-27), the fallback when a slot's colour set (GameConfig.Characters) is incomplete.
         [SerializeField] private Texture2D _bodySheet;   // player-body.png (story 019); also the hitbox source
         [SerializeField] private Texture2D _sheetB;      // player-b.png
         [SerializeField] private SpriteRenderer _armRenderer;   // story 019: child "Arm" of the root
@@ -87,17 +87,17 @@ namespace LastWave.Player
         /// <summary>The renderer that draws the soldier. <see cref="PlayerLife"/> darkens it while downed (story 020: no tint otherwise).</summary>
         public SpriteRenderer BodyRenderer => _renderer;
 
-        /// <summary>Story 020: display name of the picture set this player is drawn with ("White" when it fell back).</summary>
-        public string CharacterName { get; private set; } = "White";
+        /// <summary>Story 020: display name of the picture set this player is drawn with ("Default" when it fell back to the prefab's olive set).</summary>
+        public string CharacterName { get; private set; } = "Default";
 
         // Story 020 (design/game-brief.md Feature 20): picks the slot's set from GameConfig.Characters. If any of its three
-        // textures is missing, the whole player uses the white set on the prefab, with one warning naming the set and file.
+        // textures is missing, the whole player uses the default set on the prefab, with one warning naming the set and file.
         private void ResolveCharacter(out Texture2D bodySheet, out Texture2D sheetB, out Texture2D armTexture)
         {
             bodySheet = _bodySheet;
             sheetB = _sheetB;
             armTexture = _armTexture;
-            CharacterName = "White";
+            CharacterName = "Default";
             // Story 023: the character this owner picked in the lobby (synced; kept across Restart). Without a selection
             // object (no session started through the room) or without a pick, the story 020 slot formula is used.
             CharacterDefinition set;
@@ -117,7 +117,7 @@ namespace LastWave.Player
                 if (WarnedSets.Add(set.DisplayName))
                 {
                     Debug.LogWarning($"PlayerAnimator: character set '{set.DisplayName}' is missing {missing} " +
-                                     $"(expected in Assets/Art/Player/{set.ArtFolder}/); players in that slot use the white set.");
+                                     $"(expected in Assets/Art/Player/{set.ArtFolder}/); players in that slot use the default set.");
                 }
                 return;
             }
@@ -162,9 +162,9 @@ namespace LastWave.Player
             _flashStart = float.NegativeInfinity;
 
             // Story 015: the polygon hitbox, traced from idle frame 1 at the base visual offset (not the death-row nudge).
-            // Since story 019 that is the body without the arm and rifle. Story 020: always from the white body sheet
-            // (the colour sets share its poses), so every player has the same polygon and only the white sheet needs Read/Write;
-            // the drawn set is used only if the white sheet is missing.
+            // Since story 019 that is the body without the arm and rifle. Story 020: always from the default body sheet
+            // (the colour sets share its poses), so every player has the same polygon and only the default sheet needs Read/Write;
+            // the drawn set is used only if the default sheet is missing.
             _hitbox = GetComponent<PolygonCollider2D>();
             if (_hitbox != null)
             {
@@ -190,7 +190,7 @@ namespace LastWave.Player
 
         // Story 023: resolves the owner's character and (re)builds the body and B sheets and the arm sprite from it.
         // Called at spawn and on CharacterSelection.PicksChanged (the player object usually spawns in the lobby before
-        // anyone picked). The hitbox is not touched: it is always traced from the white body (story 020).
+        // anyone picked). The hitbox is not touched: it is always traced from the default body (story 020).
         private void ApplyCharacter()
         {
             if (_config == null) return;

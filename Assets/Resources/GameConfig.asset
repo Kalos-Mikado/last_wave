@@ -231,7 +231,6 @@ MonoBehaviour:
   WallColliderDepth: 2.4
   WallSortingOrder: -3
   WallFullHeight: 1
-  WallUseGate: 0
   WallDamagedThreshold: 0.66
   WallDestroyedThreshold: 0.33
   WallAlphaThreshold: 0.5
