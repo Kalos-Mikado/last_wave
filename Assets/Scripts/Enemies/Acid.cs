@@ -53,7 +53,10 @@ namespace LastWave.Enemies
             if (IsServer && !Live.Contains(this)) Live.Add(this);
             var config = GameConfig.Instance;
             var renderer = GetComponent<SpriteRenderer>();
-            renderer.sprite = SpriteSheet.GetGrid(_texture, 1, 1, config.AcidPixelsPerUnit, new Vector2(0.5f, 0.5f)).Frame(0, 0);
+            // Story 032: the glob of the map being played (map 2 spits icy slush); the shared prefab glob when the map has none.
+            var texture = LastWave.Network.MatchSetup.CurrentMap(config).AcidTexture;
+            if (texture == null) texture = _texture;
+            renderer.sprite = SpriteSheet.GetGrid(texture, 1, 1, config.AcidPixelsPerUnit, new Vector2(0.5f, 0.5f)).Frame(0, 0);
             renderer.color = Color.white;
             renderer.flipY = Mathf.Cos(transform.eulerAngles.z * Mathf.Deg2Rad) < 0f;
             GetComponent<CircleCollider2D>().radius = config.AcidHitRadius;

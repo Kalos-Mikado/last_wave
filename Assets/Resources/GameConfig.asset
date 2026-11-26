@@ -382,6 +382,7 @@ MonoBehaviour:
     EnemyNormalSheet: {fileID: 2800000, guid: 92d57727d6cee1b4e805d25924b38d35, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: f96fc0ea6d539a949baa1cb4d3132729, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: 4c5171f7304bb5541a270d32286dfef6, type: 3}
+    AcidTexture: {fileID: 2800000, guid: c0beb616d12093d45885a1ab546d65bb, type: 3}
     Fit: 0
     TopBandFraction: 0.094
     BottomBandFraction: 0.11
@@ -422,6 +423,7 @@ MonoBehaviour:
       KnockbackDistance: 2.5
       KnockbackSpeed: 9
       StunSeconds: 1.2
+      RamDamage: 15
       StopDistance: 5
       PlayerRange: 6
       SpitInterval: 2.5
@@ -444,6 +446,7 @@ MonoBehaviour:
       KnockbackDistance: 2.5
       KnockbackSpeed: 9
       StunSeconds: 1.2
+      RamDamage: 0
       StopDistance: 5
       PlayerRange: 6
       SpitInterval: 2.5
@@ -466,6 +469,7 @@ MonoBehaviour:
       KnockbackDistance: 2.5
       KnockbackSpeed: 9
       StunSeconds: 1.2
+      RamDamage: 0
       StopDistance: 5
       PlayerRange: 6
       SpitInterval: 2.5
@@ -488,6 +492,7 @@ MonoBehaviour:
       KnockbackDistance: 2.5
       KnockbackSpeed: 9
       StunSeconds: 1.2
+      RamDamage: 0
       StopDistance: 5
       PlayerRange: 6
       SpitInterval: 2.5
@@ -508,6 +513,7 @@ MonoBehaviour:
     EnemyNormalSheet: {fileID: 2800000, guid: 9c1ae7c2c08b08b438d08199f0c5a976, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: 563a806b17b9fa14d92cfaf89fe2332c, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: edfc97e5abe7226448e5c64a51c94c16, type: 3}
+    AcidTexture: {fileID: 2800000, guid: 2ae2fd09d86906d46987e5c78c237625, type: 3}
     Fit: 0
     TopBandFraction: 0.094
     BottomBandFraction: 0.116
@@ -533,7 +539,99 @@ MonoBehaviour:
       AnimationSpeed: 0.45
     FreePlayWaves: []
     FreePlayBosses: []
-    Specials: []
+    Specials:
+    - Kind: 3
+      Sheet: {fileID: 2800000, guid: 032f3e4b0e7c59849be1084bd34720af, type: 3}
+      Look:
+        PixelsPerUnit: 168
+        FeetGapPixels: 47
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 4.2
+      Health: 15
+      PlayerDamage: 6
+      BaseDamage: 4
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 15
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 4
+      Sheet: {fileID: 2800000, guid: 59555d5d807446a4fbed5abeaa1dbe90, type: 3}
+      Look:
+        PixelsPerUnit: 184
+        FeetGapPixels: 37
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 1
+      Speed: 1.4
+      Health: 15
+      PlayerDamage: 10
+      BaseDamage: 8
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 5
+      Sheet: {fileID: 2800000, guid: 8d08bbd990fc2c04ea4253a60f237d17, type: 3}
+      Look:
+        PixelsPerUnit: 181
+        FeetGapPixels: 25
+        ColliderSize: {x: 0.9, y: 0.85}
+        AnimationSpeed: 1
+      Speed: 1.2
+      Health: 25
+      PlayerDamage: 25
+      BaseDamage: 40
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
+    - Kind: 6
+      Sheet: {fileID: 2800000, guid: 487fd948069043149b6b45412be5ee7d, type: 3}
+      Look:
+        PixelsPerUnit: 192
+        FeetGapPixels: 25
+        ColliderSize: {x: 0.9, y: 0.95}
+        AnimationSpeed: 0.7
+      Speed: 0.9
+      Health: 150
+      PlayerDamage: 15
+      BaseDamage: 12
+      KnockbackDistance: 2.5
+      KnockbackSpeed: 9
+      StunSeconds: 1.2
+      RamDamage: 0
+      StopDistance: 5
+      PlayerRange: 6
+      SpitInterval: 2.5
+      AcidSpeed: 4
+      ExplosionRadius: 2.5
+      EdgeDamageFraction: 0.3
+      EnemyDamage: 30
+      FrontDamageFactor: 0.25
   - DisplayName: Ember Wastes
     ArtFolder: Map3
     BackgroundName: map3
@@ -546,6 +644,7 @@ MonoBehaviour:
     EnemyNormalSheet: {fileID: 2800000, guid: 0228279d657654645954b7890f767390, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: e82d12679289f784693cddb32a2bc71e, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: 3ffd05cd9f06adb4aa3bac999fa16c42, type: 3}
+    AcidTexture: {fileID: 0}
     Fit: 0
     TopBandFraction: 0.098
     BottomBandFraction: 0.116
@@ -597,6 +696,7 @@ MonoBehaviour:
   BossBarFontSize: 20
   LoseBaseText: The city wall was destroyed
   LoseEveryoneText: Everyone is down
+  LoseWhenAllDown: 1
   RestartButtonText: Restart
   BackToMenuButtonText: Back to menu
   WaitingForHostText: Waiting for the host to restart...

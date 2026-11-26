@@ -508,6 +508,11 @@ namespace LastWave.Enemies
             if (Vector2.Dot(heading, (Vector2)life.transform.position - _body.position) <= 0f) return;
             var movement = life.GetComponent<PlayerMovement>();
             if (movement != null) movement.KnockbackRpc(heading.normalized, _special.KnockbackDistance, _special.KnockbackSpeed);
+            if (_special.RamDamage > 0)
+            {
+                var health = life.GetComponent<PlayerHealth>();
+                if (health != null) health.TakeDamage(_special.RamDamage); // the ram hurts as well as shoves
+            }
             _stunUntil = Time.time + _special.StunSeconds;
         }
 

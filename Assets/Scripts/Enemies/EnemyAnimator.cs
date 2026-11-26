@@ -98,10 +98,9 @@ namespace LastWave.Enemies
         private void ApplyKind(EnemyKind kind)
         {
             _shownKind = kind;
-            var map = MatchSetup.CurrentMap(_config);
-            var look = map.GetEnemyLook(kind);
+            var look = _config.GetEnemyLook(kind);
             _animSpeed = look.AnimationSpeed;
-            Texture2D texture = map.GetEnemySheet(kind);
+            Texture2D texture = _config.GetEnemySheet(kind);
             if (texture == null) texture = kind == EnemyKind.Boss ? _bossSheet : kind == EnemyKind.MiniBoss ? _miniBossSheet : _normalSheet;
             _sheet = SpriteSheet.Get(texture, _config.EnemySheetCellPixels, look.PixelsPerUnit, alignFeet: true);
 

@@ -103,6 +103,9 @@ namespace LastWave.Config
         /// <summary>Charger: seconds it stands stunned after ramming a player.</summary>
         [Min(0f)] public float StunSeconds = 1.2f;
 
+        /// <summary>Charger: damage the rammed player takes on top of the shove (0 = the ram only shoves). Other kinds ignore it.</summary>
+        [Min(0)] public int RamDamage;
+
         // ---- Spitter ----
 
         /// <summary>Spitter: distance it stops at from its target (player centre, or the base's edge), in world units.</summary>
@@ -299,6 +302,9 @@ namespace LastWave.Config
 
         /// <summary>Sheet of this map's boss. Must be Read/Write.</summary>
         public Texture2D EnemyBossSheet;
+
+        /// <summary>Story 032: this map's Spitter glob (one glob, head to the right, centred; same size rules as map 1's acid.png). Empty = the shared glob set on the Acid prefab.</summary>
+        public Texture2D AcidTexture;
 
         /// <summary>How the map picture fits the camera view (see <see cref="MapFitMode"/>).</summary>
         public MapFitMode Fit = MapFitMode.Stretch;
@@ -1354,6 +1360,9 @@ namespace LastWave.Config
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 185f, FeetGapPixels = 46f, ColliderSize = new Vector2(0.9f, 0.6f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 21f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 228f, FeetGapPixels = 42f, ColliderSize = new Vector2(0.9f, 0.65f), AnimationSpeed = 0.45f },
+                    // Story 032: map 2's own copy of the four specials (same numbers as map 1 to start; tune per map). The Sheet is
+                    // filled by LastWaveSetup from Assets/Art/Enemies/Map2/{kind}.png; until that file exists map 1's picture and look are used.
+                    Specials = DefaultMap1Specials(),
                 },
                 new MapDefinition
                 {
@@ -1379,7 +1388,7 @@ namespace LastWave.Config
                 new SpecialEnemyDefinition
                 {
                     Kind = EnemyKind.Charger, Speed = 4.2f, Health = 15, PlayerDamage = 6, BaseDamage = 4,
-                    KnockbackDistance = 2.5f, KnockbackSpeed = 9f, StunSeconds = 1.2f,
+                    KnockbackDistance = 2.5f, KnockbackSpeed = 9f, StunSeconds = 1.2f, RamDamage = 15,
                     Look = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 30f, ColliderSize = new Vector2(0.9f, 0.85f) },
                 },
                 new SpecialEnemyDefinition
@@ -1430,6 +1439,12 @@ namespace LastWave.Config
 
         /// <summary>Cause line on the lose screen when every player is dead.</summary>
         public string LoseEveryoneText = "Everyone is down";
+
+        /// <summary>
+        /// True: the game is lost the moment no player is left standing (every player downed or dead; playing alone, as soon as
+        /// that player goes down). False: only when every player is dead (a downed player still counts while the countdown runs).
+        /// </summary>
+        public bool LoseWhenAllDown = true;
 
         /// <summary>Host-only button that starts a new game in the same room.</summary>
         public string RestartButtonText = "Restart";
@@ -2412,7 +2427,29 @@ namespace LastWave.Config
         /// <param name="kind">Enemy kind.</param>
         public EnemyLookDefinition GetEnemyLook(EnemyKind kind)
         {
-            return Network.MatchSetup.CurrentMap(this).GetEnemyLook(kind);
+            var map = Network.MatchSetup.CurrentMap(this);
+            var fallback = SpecialArtFallback(map, kind);
+            return fallback != null ? fallback.Look : map.GetEnemyLook(kind);
+        }
+
+        /// <summary>Story 032: the enemy sheet for a kind on the map of the current match. A special whose map has no picture of its own yet uses map 1's picture of that kind.</summary>
+        /// <param name="kind">Enemy kind.</param>
+        public Texture2D GetEnemySheet(EnemyKind kind)
+        {
+            var map = Network.MatchSetup.CurrentMap(this);
+            var fallback = SpecialArtFallback(map, kind);
+            return fallback != null ? fallback.Sheet : map.GetEnemySheet(kind);
+        }
+
+        // Story 032: the map-1 row to take picture AND look from, when the map's own special row has no sheet; null otherwise.
+        // The look goes with the picture because the numbers are measured from that picture.
+        private SpecialEnemyDefinition SpecialArtFallback(MapDefinition map, EnemyKind kind)
+        {
+            if (!kind.IsSpecial() || Maps == null || Maps.Length == 0 || Maps[0] == null || Maps[0] == map) return null;
+            var own = map.GetSpecial(kind);
+            if (own == null || own.Sheet != null) return null;
+            var first = Maps[0].GetSpecial(kind);
+            return first != null && first.Sheet != null ? first : null;
         }
 
         /// <summary>Story 031: the special-enemy row for a kind on the map of the current match; null when the map has none.</summary>

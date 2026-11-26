@@ -263,12 +263,22 @@ namespace LastWave.EditorTools
                 map.EnemyNormalSheet = FillMapTexture(map, map.EnemyNormalSheet, $"{enemyFolder}/basic.png", true);
                 map.EnemyMiniBossSheet = FillMapTexture(map, map.EnemyMiniBossSheet, $"{enemyFolder}/miniboss.png", true);
                 map.EnemyBossSheet = FillMapTexture(map, map.EnemyBossSheet, $"{enemyFolder}/boss.png", true);
+                // Story 032: the map's own Spitter glob, {enemyFolder}/acid.png, when the file exists (else the shared prefab glob).
+                string acidPath = $"{enemyFolder}/acid.png";
+                if (map.AcidTexture == null && AssetImporter.GetAtPath(acidPath) is TextureImporter) { EnsureReadable(acidPath); map.AcidTexture = LoadTexture(acidPath); }
                 // Story 031: each special kind's sheet is {enemyFolder}/{kind lower-case}.png (charger.png, spitter.png, ...).
                 if (map.Specials == null) continue;
                 foreach (var special in map.Specials)
                 {
                     if (special == null) continue;
-                    special.Sheet = FillMapTexture(map, special.Sheet, $"{enemyFolder}/{special.Kind.ToString().ToLowerInvariant()}.png", true);
+                    // Story 032: a map other than map 1 with no file yet is not an error: at runtime it draws with map 1's picture and look.
+                    string specialPath = $"{enemyFolder}/{special.Kind.ToString().ToLowerInvariant()}.png";
+                    if (special.Sheet == null && map != config.Maps[0] && !(AssetImporter.GetAtPath(specialPath) is TextureImporter))
+                    {
+                        Debug.Log($"LastWaveSetup: map '{map.DisplayName}' {special.Kind} has no {specialPath}; it falls back to map 1's {special.Kind} picture and look.");
+                        continue;
+                    }
+                    special.Sheet = FillMapTexture(map, special.Sheet, specialPath, true);
                 }
             }
             EditorUtility.SetDirty(config);

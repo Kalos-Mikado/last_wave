@@ -10,8 +10,9 @@ namespace LastWave.Player
     /// a NetworkObject (same pattern as BaseHealth and WaveManager): the server watches every player's
     /// <see cref="PlayerLife"/>; when at least one player is connected and ALL of them are Dead at the same
     /// time it sends one Netcode named message, and <see cref="OnAllPlayersDead"/> is raised on every machine
-    /// (the host through loopback). Downed players do not count as dead: if everybody left is downed or
-    /// dead with nobody standing, the downed ones time out to Dead and the team loses then (documented behaviour).
+    /// (the host through loopback). With <see cref="Config.GameConfig.LoseWhenAllDown"/> on (story 032 change, the default) a
+    /// downed player counts as out too, so the team loses the moment nobody is left standing (alone: as soon as that player
+    /// goes down); with it off, downed players time out to Dead first.
     /// Nothing else happens here on defeat: the lose screen is drawn by <c>GameOutcome</c> and <c>EndScreen</c> (story 007).
     /// </summary>
     /// <example>
@@ -72,10 +73,12 @@ namespace LastWave.Player
         {
             if (_sent || _network == null || !_network.IsListening || !_network.IsServer) return;
 
+            // A downed player counts as out too when LoseWhenAllDown is on: nobody standing means nobody can revive.
+            bool downCounts = Config.GameConfig.Instance.LoseWhenAllDown;
             int dead = 0;
             foreach (var life in PlayerLife.All)
             {
-                if (life.IsDead) dead++;
+                if (life.IsDead || (downCounts && life.IsDowned)) dead++;
             }
             if (!PlayerLifeRules.AllDead(PlayerLife.All.Count, dead)) return;
 
