@@ -255,10 +255,6 @@ namespace LastWave.EditorTools
                 // Story 047: the seamless middle tile, only when its file exists (maps 2 and 3 have none yet: Background is tiled).
                 string middlePath = $"Assets/Art/Maps/{map.BackgroundName}-middle.png";
                 if (map.MiddleTile == null && AssetImporter.GetAtPath(middlePath) is TextureImporter) map.MiddleTile = LoadTexture(middlePath);
-                string baseFolder = $"Assets/Art/Base/{map.ArtFolder}";
-                map.BaseIntact = FillMapTexture(map, map.BaseIntact, $"{baseFolder}/base-intact.png", true);
-                map.BaseDamaged = FillMapTexture(map, map.BaseDamaged, $"{baseFolder}/base-damaged.png", true);
-                map.BaseDestroyed = FillMapTexture(map, map.BaseDestroyed, $"{baseFolder}/base-destroyed.png", true);
                 string enemyFolder = $"Assets/Art/Enemies/{map.ArtFolder}";
                 map.EnemyNormalSheet = FillMapTexture(map, map.EnemyNormalSheet, $"{enemyFolder}/basic.png", true);
                 map.EnemyMiniBossSheet = FillMapTexture(map, map.EnemyMiniBossSheet, $"{enemyFolder}/miniboss.png", true);
@@ -559,11 +555,9 @@ namespace LastWave.EditorTools
         }
 
         /// <summary>
-        /// Story 026 part D: logs the opaque bounds of every map's base images and enemy sheets (read straight from the PNG
+        /// Story 026 part D: logs the opaque bounds of every map's enemy sheets (read straight from the PNG
         /// files, so it works on non-readable textures), which the per-map numbers in <see cref="GameConfig.Maps"/> come from.
-        /// Base images: size, outline box (left, right, top, bottom row from the image top, centre column) and the outline
-        /// width per row near the foot, to find where the building ends and the foundation patch starts. Enemy sheets: for
-        /// each of the 6 idle/walk frames the body box inside its 256 px cell. Run it with
+        /// For each of the 6 idle/walk frames the body box inside its 256 px cell. Run it with
         /// <c>-executeMethod LastWave.EditorTools.LastWaveSetup.MeasureMapArt</c>.
         /// </summary>
         [MenuItem("Last Wave/Measure Map Art")]
@@ -572,19 +566,6 @@ namespace LastWave.EditorTools
             for (int m = 1; m <= 3; m++)
             {
                 var sb = new System.Text.StringBuilder();
-                foreach (var name in new[] { "base-intact", "base-damaged", "base-destroyed" })
-                {
-                    var px = LoadPixels($"Assets/Art/Base/Map{m}/{name}.png", out int w, out int h);
-                    GetBounds(px, w, h, 0, 0, w, h, out int l, out int r, out int t, out int b);
-                    sb.AppendLine($"MAP{m} {name} size {w}x{h} box l{l} r{r} top{t} bottom{b} centreCol {(l + r) / 2} outlineW {r - l + 1}");
-                    var widths = new System.Text.StringBuilder("   rowWidth(from bottom up, every 15): ");
-                    for (int row = b; row > b - 330 && row > t; row -= 15)
-                    {
-                        GetBounds(px, w, h, 0, h - 1 - row, w, 1, out int rl, out int rr, out int _, out int _);
-                        widths.Append($"{row}:{(rr >= rl ? rr - rl + 1 : 0)} ");
-                    }
-                    sb.AppendLine(widths.ToString());
-                }
                 foreach (var name in new[] { "basic", "miniboss", "boss" })
                 {
                     var px = LoadPixels($"Assets/Art/Enemies/Map{m}/{name}.png", out int w, out int h);
@@ -607,8 +588,7 @@ namespace LastWave.EditorTools
 
         /// <summary>
         /// Story 026 part D offline check: one panel per map in <see cref="GameConfig.Maps"/>, stacked top to bottom. Each panel
-        /// is the 16:9 camera view (12 units high, Stretch fit) with the map picture, the wall inner edges (red lines), the
-        /// intact base at <see cref="GameConfig.BasePosition"/> with its hitbox cut row (yellow), and a basic enemy (size 1),
+        /// is the 16:9 camera view (12 units high, Stretch fit) with the map picture, the wall inner edges (red lines), and a basic enemy (size 1),
         /// a mini-boss (size 2) and a boss (size 3) on the lane, each with its feet line (cyan), using the same placement math
         /// as BaseHealth and EnemyAnimator. Written to <c>production/qa/evidence/story-026-maps-and-stages-data/offline-maps.png</c>.
         /// </summary>
@@ -639,19 +619,6 @@ namespace LastWave.EditorTools
                 // Walls: inner edges of the top and bottom bands.
                 HLine(canvas, panelW, y0, Mathf.RoundToInt(panelH * (1f - map.TopBandFraction)), new Color32(255, 40, 40, 255));
                 HLine(canvas, panelW, y0, Mathf.RoundToInt(panelH * map.BottomBandFraction), new Color32(255, 40, 40, 255));
-
-                // Base: pivot (centre column, bottom row) at BasePosition + ground offset.
-                var baseTex = map.BaseIntact;
-                var basePx = baseTex.GetPixels32();
-                float basePpu = map.BaseOutlinePixelWidth / config.BaseWorldWidth;
-                Vector2 basePivotWorld = config.BasePosition + new Vector2(0f, config.BaseGroundOffsetY);
-                Vector2 basePivotPx = new Vector2(map.BaseOutlineCenterPixels.x, baseTex.height - map.BaseOutlineBottomPixels.x);
-                DrawSprite(canvas, panelW, panelH, y0, basePx, baseTex.width, new RectInt(0, 0, baseTex.width, baseTex.height),
-                    basePivotPx, ToCanvas(basePivotWorld, viewW, viewH, ppu), ppu / basePpu);
-                float cutY = basePivotWorld.y + (map.BaseOutlineBottomPixels.x - map.BaseHitboxBottomPixels.x) / basePpu;
-                HLine(canvas, panelW, y0, Mathf.RoundToInt(ToCanvas(new Vector2(0f, cutY), viewW, viewH, ppu).y), new Color32(255, 230, 0, 255),
-                    Mathf.RoundToInt(ToCanvas(basePivotWorld, viewW, viewH, ppu).x - config.BaseWorldWidth * 0.5f * ppu),
-                    Mathf.RoundToInt(ToCanvas(basePivotWorld, viewW, viewH, ppu).x + config.BaseWorldWidth * 0.5f * ppu));
 
                 // Enemies on the lane: idle frame 1, pivot = cell bottom centre, placed like EnemyAnimator.ApplyKind.
                 var kinds = new[] { EnemyKind.Normal, EnemyKind.MiniBoss, EnemyKind.Boss };

@@ -376,9 +376,6 @@ MonoBehaviour:
     Background: {fileID: 2800000, guid: a48a9297e07758f459b94aae10f1b6b8, type: 3}
     MiddleTile: {fileID: 2800000, guid: 93b5fe42c4b61a74b9ce39c2c1207372, type: 3}
     WidthMultiplier: 0
-    BaseIntact: {fileID: 2800000, guid: 22fa086b4d9719a408f88d40b37e421c, type: 3}
-    BaseDamaged: {fileID: 2800000, guid: d614cd3441e44e543881c485862aada1, type: 3}
-    BaseDestroyed: {fileID: 2800000, guid: 534d2e41b568a6a44847518d9f2a9409, type: 3}
     EnemyNormalSheet: {fileID: 2800000, guid: 92d57727d6cee1b4e805d25924b38d35, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: f96fc0ea6d539a949baa1cb4d3132729, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: 4c5171f7304bb5541a270d32286dfef6, type: 3}
@@ -387,10 +384,6 @@ MonoBehaviour:
     TopBandFraction: 0.094
     BottomBandFraction: 0.11
     WallThickness: 2
-    BaseOutlinePixelWidth: 1215
-    BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1074}
-    BaseOutlineCenterPixels: {x: 626, y: 626, z: 627}
-    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
     NormalLook:
       PixelsPerUnit: 170
       FeetGapPixels: 43
@@ -507,9 +500,6 @@ MonoBehaviour:
     Background: {fileID: 2800000, guid: fc7fa0e2cd8b9794aab37d0e5c1ace9b, type: 3}
     MiddleTile: {fileID: 2800000, guid: 558baa0c8d7e61742a7210ac0f9a713a, type: 3}
     WidthMultiplier: 0
-    BaseIntact: {fileID: 2800000, guid: cf1bb68cfc6a2754b88be2f04b8f367f, type: 3}
-    BaseDamaged: {fileID: 2800000, guid: 023f41d9f2434034ca0c58c7ee183c51, type: 3}
-    BaseDestroyed: {fileID: 2800000, guid: 136bce196f39a794c942037bb97e7bfc, type: 3}
     EnemyNormalSheet: {fileID: 2800000, guid: 9c1ae7c2c08b08b438d08199f0c5a976, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: 563a806b17b9fa14d92cfaf89fe2332c, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: edfc97e5abe7226448e5c64a51c94c16, type: 3}
@@ -518,10 +508,6 @@ MonoBehaviour:
     TopBandFraction: 0.094
     BottomBandFraction: 0.116
     WallThickness: 2
-    BaseOutlinePixelWidth: 1217
-    BaseOutlineBottomPixels: {x: 1075, y: 1075, z: 1073}
-    BaseOutlineCenterPixels: {x: 627, y: 626, z: 626}
-    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
     NormalLook:
       PixelsPerUnit: 185
       FeetGapPixels: 46
@@ -638,9 +624,6 @@ MonoBehaviour:
     Background: {fileID: 2800000, guid: 80ecadc0a2b1d544481f52001f6d2526, type: 3}
     MiddleTile: {fileID: 2800000, guid: fc0ba2d1158c2d44394a06a797ab0a3b, type: 3}
     WidthMultiplier: 0
-    BaseIntact: {fileID: 2800000, guid: 253846b0a24121c4483c7c24e8f01ee1, type: 3}
-    BaseDamaged: {fileID: 2800000, guid: fdbdce3962a349a409fbe1053ecd71e1, type: 3}
-    BaseDestroyed: {fileID: 2800000, guid: bd545371249569b40bc162532ae12cb3, type: 3}
     EnemyNormalSheet: {fileID: 2800000, guid: 0228279d657654645954b7890f767390, type: 3}
     EnemyMiniBossSheet: {fileID: 2800000, guid: e82d12679289f784693cddb32a2bc71e, type: 3}
     EnemyBossSheet: {fileID: 2800000, guid: 3ffd05cd9f06adb4aa3bac999fa16c42, type: 3}
@@ -649,10 +632,6 @@ MonoBehaviour:
     TopBandFraction: 0.098
     BottomBandFraction: 0.116
     WallThickness: 2
-    BaseOutlinePixelWidth: 1218
-    BaseOutlineBottomPixels: {x: 1074, y: 1074, z: 1075}
-    BaseOutlineCenterPixels: {x: 626, y: 627, z: 627}
-    BaseHitboxBottomPixels: {x: 985, y: 985, z: 1010}
     NormalLook:
       PixelsPerUnit: 200
       FeetGapPixels: 54

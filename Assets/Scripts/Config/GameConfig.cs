@@ -258,7 +258,7 @@ namespace LastWave.Config
     /// Story 026: everything that belongs to one map: its pictures, the measured numbers that depend on those pictures, its
     /// Free Play wave set. A new map is a new entry in <see cref="GameConfig.Maps"/> plus art; either drag the
     /// textures in or put them at the paths <c>LastWaveSetup</c> fills empty references from
-    /// (<c>Art/Maps/&lt;BackgroundName&gt;.png</c>, <c>Art/Base/&lt;ArtFolder&gt;/base-intact|damaged|destroyed.png</c>,
+    /// (<c>Art/Maps/&lt;BackgroundName&gt;.png</c>,
     /// <c>Art/Enemies/&lt;ArtFolder&gt;/basic|miniboss|boss.png</c>) and run <c>Last Wave &gt; Build Scenes and Prefabs</c>.
     /// </summary>
     [System.Serializable]
@@ -285,15 +285,6 @@ namespace LastWave.Config
         /// <summary>Story 047: this map's width in old screens; 0 or less uses <see cref="GameConfig.MapWidthMultiplier"/>.</summary>
         [Min(0f)] public float WidthMultiplier = 0f;
 
-        /// <summary>Base picture while healthy. Must be Read/Write (LastWaveSetup sets it): the hitbox is traced from it.</summary>
-        public Texture2D BaseIntact;
-
-        /// <summary>Base picture while damaged. Must be Read/Write.</summary>
-        public Texture2D BaseDamaged;
-
-        /// <summary>Base picture once destroyed. Must be Read/Write.</summary>
-        public Texture2D BaseDestroyed;
-
         /// <summary>Sheet of a normal enemy (6 x 4 cells: idle, walk, attack, death rows). Must be Read/Write.</summary>
         public Texture2D EnemyNormalSheet;
 
@@ -317,18 +308,6 @@ namespace LastWave.Config
 
         /// <summary>Thickness of each solid map wall in world units.</summary>
         [Min(0.1f)] public float WallThickness = 2f;
-
-        /// <summary>Width in image pixels of the intact base outline. With <see cref="GameConfig.BaseWorldWidth"/> it sets the pixels per unit shared by the three base images.</summary>
-        [Min(1f)] public float BaseOutlinePixelWidth = 1215f;
-
-        /// <summary>Row of the lowest outline pixel counted from the image TOP, per state (x intact, y damaged, z destroyed). It becomes the sprite pivot.</summary>
-        public Vector3 BaseOutlineBottomPixels = new Vector3(1074f, 1074f, 1074f);
-
-        /// <summary>Column of the horizontal middle of the outline counted from the image LEFT, per state (x intact, y damaged, z destroyed).</summary>
-        public Vector3 BaseOutlineCenterPixels = new Vector3(626f, 626f, 627f);
-
-        /// <summary>Per state: the image row (from the top) where the base's hitbox stops; the foundation patch below it stays walkable.</summary>
-        public Vector3 BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f);
 
         /// <summary>Look and hitbox of a normal enemy of this map.</summary>
         public EnemyLookDefinition NormalLook = new EnemyLookDefinition { PixelsPerUnit = 170f, FeetGapPixels = 43f, ColliderSize = new Vector2(0.9f, 0.65f) };
@@ -388,12 +367,6 @@ namespace LastWave.Config
             return null;
         }
 
-        /// <summary>The base picture for a state (0 intact, 1 damaged, 2 destroyed); null when none is set.</summary>
-        /// <param name="state">State index.</param>
-        public Texture2D GetBaseTexture(int state)
-        {
-            return state == 0 ? BaseIntact : state == 1 ? BaseDamaged : BaseDestroyed;
-        }
     }
 
     /// <summary>What a wave-rest upgrade card improves (story 012). Values are packed one byte each into a network variable: keep fewer than 8 kinds.</summary>
@@ -973,10 +946,6 @@ namespace LastWave.Config
         /// <summary>How wide the base is drawn in the game, in world units (outline width of the intact image; default 3).</summary>
         [Min(0.1f)] public float BaseWorldWidth = 3.2f;
 
-        // Story 026: the base outline pixel numbers (width, bottom row, centre column, hitbox cut row) are measured from each
-        // map's base images, so they moved to MapDefinition (BaseOutlinePixelWidth, BaseOutlineBottomPixels,
-        // BaseOutlineCenterPixels, BaseHitboxBottomPixels).
-
         /// <summary>Where the base's ground line (outline bottom) sits, in world units relative to <see cref="BasePosition"/> (default -0.75: the bottom of the old 1.5 unit square).</summary>
         public float BaseGroundOffsetY = -0.75f;
 
@@ -1347,10 +1316,6 @@ namespace LastWave.Config
                 {
                     DisplayName = "Frozen Pass", ArtFolder = "Map2", BackgroundName = "map2",
                     TopBandFraction = 0.094f, BottomBandFraction = 0.116f,
-                    BaseOutlinePixelWidth = 1217f,
-                    BaseOutlineBottomPixels = new Vector3(1075f, 1075f, 1073f),
-                    BaseOutlineCenterPixels = new Vector3(627f, 626f, 626f),
-                    BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f),
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 185f, FeetGapPixels = 46f, ColliderSize = new Vector2(0.9f, 0.6f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 21f, ColliderSize = new Vector2(0.9f, 0.92f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 228f, FeetGapPixels = 42f, ColliderSize = new Vector2(0.9f, 0.65f), AnimationSpeed = 0.45f },
@@ -1362,10 +1327,6 @@ namespace LastWave.Config
                 {
                     DisplayName = "Ember Wastes", ArtFolder = "Map3", BackgroundName = "map3",
                     TopBandFraction = 0.098f, BottomBandFraction = 0.116f,
-                    BaseOutlinePixelWidth = 1218f,
-                    BaseOutlineBottomPixels = new Vector3(1074f, 1074f, 1075f),
-                    BaseOutlineCenterPixels = new Vector3(626f, 627f, 627f),
-                    BaseHitboxBottomPixels = new Vector3(985f, 985f, 1010f),
                     NormalLook = new EnemyLookDefinition { PixelsPerUnit = 200f, FeetGapPixels = 54f, ColliderSize = new Vector2(0.9f, 0.53f) },
                     MiniBossLook = new EnemyLookDefinition { PixelsPerUnit = 178f, FeetGapPixels = 29f, ColliderSize = new Vector2(0.9f, 1.03f), AnimationSpeed = 0.6f },
                     BossLook = new EnemyLookDefinition { PixelsPerUnit = 230f, FeetGapPixels = 26f, ColliderSize = new Vector2(0.9f, 0.82f), AnimationSpeed = 0.45f },
