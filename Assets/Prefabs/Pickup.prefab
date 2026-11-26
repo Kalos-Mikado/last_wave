@@ -74,6 +74,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LastWave.Items.Pickup
   ShowTopMostFoldoutHeaderGroup: 1
   _material: {fileID: 2100000, guid: 3b9e779ec48816b439d8de02423191ef, type: 2}
-  _medkitTexture: {fileID: 0}
-  _powerTexture: {fileID: 0}
-  _repairTexture: {fileID: 0}
+  _medkitTexture: {fileID: 2800000, guid: 5126c1828c073ad4785de068c5bb660b, type: 3}

@@ -187,10 +187,7 @@ namespace LastWave.Items
         {
             var formats = config.PickupPopupFormats;
             string format = formats != null && (int)kind < formats.Length ? formats[(int)kind] : "{0}";
-            object amount = kind == PickupKind.Medkit ? config.PickupMedkitHeal
-                : kind == PickupKind.PowerBox ? (object)config.PowerBoxSeconds
-                : Mathf.RoundToInt(config.PickupRepairFraction * 100f);
-            try { return string.Format(format, amount); }
+            try { return string.Format(format, config.PickupMedkitHeal); }
             catch (System.FormatException) { return format; }
         }
     }

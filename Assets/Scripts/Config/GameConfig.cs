@@ -437,14 +437,8 @@ namespace LastWave.Config
         /// <summary>The enemy kind this row is for.</summary>
         public EnemyKind Kind = EnemyKind.Normal;
 
-        /// <summary>Weight (chance) of a medkit, 0 to 1.</summary>
-        [Range(0f, 1f)] public float Medkit = 0.04f;
-
-        /// <summary>Weight (chance) of a power box, 0 to 1.</summary>
-        [Range(0f, 1f)] public float Power = 0.02f;
-
-        /// <summary>Weight (chance) of a repair part, 0 to 1.</summary>
-        [Range(0f, 1f)] public float Repair = 0.02f;
+        /// <summary>Chance of a medkit, 0 to 1 (1 = always drops).</summary>
+        [Range(0f, 1f)] public float Medkit = 0.08f;
     }
 
     /// <summary>
@@ -2539,39 +2533,28 @@ namespace LastWave.Config
         /// <summary>How far above the ally's position the marker's bottom sits, in world units.</summary>
         public float DownedIconOffsetY = 1.2f;
 
-        // ---- Story 043: enemy drops (design/game-brief.md Feature 43). Pickup kinds are in PickupKind order: medkit, power box, repair part. Every number and text is a first guess. ----
+        // ---- Story 043: enemy drops (design/game-brief.md Feature 43). Only medkits drop since 2026-11-27 (power box and repair part removed). Every number and text is a first guess. ----
 
         /// <summary>
-        /// Story 043: per enemy kind, the chance of each drop type. One roll per kill: the three numbers are weights that add up to the
-        /// chance of a drop (a total of 1 or more always drops; the type is then picked in proportion). A kind that is not listed never drops.
+        /// Story 043: per enemy kind, the chance a kill drops a medkit (1 = always). A kind that is not listed never drops.
+        /// The chances are the old totals of the three drop types, so the overall drop rate stayed the same.
         /// </summary>
         public DropChanceDefinition[] DropChances =
         {
-            new DropChanceDefinition { Kind = EnemyKind.Normal, Medkit = 0.04f, Power = 0.02f, Repair = 0.02f },
-            new DropChanceDefinition { Kind = EnemyKind.Charger, Medkit = 0.06f, Power = 0.04f, Repair = 0.03f },
-            new DropChanceDefinition { Kind = EnemyKind.Spitter, Medkit = 0.06f, Power = 0.05f, Repair = 0.04f },
-            new DropChanceDefinition { Kind = EnemyKind.Bomber, Medkit = 0.05f, Power = 0.03f, Repair = 0.05f },
-            new DropChanceDefinition { Kind = EnemyKind.Brute, Medkit = 0.12f, Power = 0.10f, Repair = 0.08f },
-            new DropChanceDefinition { Kind = EnemyKind.MiniBoss, Medkit = 0.45f, Power = 0.30f, Repair = 0.25f },
-            new DropChanceDefinition { Kind = EnemyKind.Boss, Medkit = 0.45f, Power = 0.30f, Repair = 0.25f },
+            new DropChanceDefinition { Kind = EnemyKind.Normal, Medkit = 0.08f },
+            new DropChanceDefinition { Kind = EnemyKind.Charger, Medkit = 0.13f },
+            new DropChanceDefinition { Kind = EnemyKind.Spitter, Medkit = 0.15f },
+            new DropChanceDefinition { Kind = EnemyKind.Bomber, Medkit = 0.13f },
+            new DropChanceDefinition { Kind = EnemyKind.Brute, Medkit = 0.30f },
+            new DropChanceDefinition { Kind = EnemyKind.MiniBoss, Medkit = 1f },
+            new DropChanceDefinition { Kind = EnemyKind.Boss, Medkit = 1f },
         };
 
         /// <summary>Story 043: health a medkit gives the player who takes it (never above their max health).</summary>
         [Min(1)] public int PickupMedkitHeal = 40;
 
-        /// <summary>Story 043: a power box multiplies the taker's bullet damage by this while it lasts (1 = no change).</summary>
-        [Min(0.01f)] public float PowerBoxDamageMultiplier = 1.5f;
 
-        /// <summary>Story 043: a power box multiplies the taker's fire rate by this while it lasts (1 = no change).</summary>
-        [Min(0.01f)] public float PowerBoxFireRateMultiplier = 1.5f;
-
-        /// <summary>Story 043: seconds a power box lasts (taking another one starts the time again).</summary>
-        [Min(0.1f)] public float PowerBoxSeconds = 15f;
-
-        /// <summary>Story 043: share of the wall's maximum health a repair part gives back at once (0.05 = 5%).</summary>
-        [Range(0f, 1f)] public float PickupRepairFraction = 0.05f;
-
-        /// <summary>Story 043: true = a pickup that would do nothing for the player touching it (medkit at full health, repair part when the wall is whole or destroyed) stays on the ground for someone who needs it.</summary>
+        /// <summary>Story 043: true = a pickup that would do nothing for the player touching it (a medkit at full health) stays on the ground for someone who needs it.</summary>
         public bool PickupSkipWhenUseless = true;
 
         /// <summary>Story 043: a standing player takes a pickup when their body is within this distance of its centre, world units.</summary>
@@ -2589,15 +2572,13 @@ namespace LastWave.Config
         /// <summary>Story 043: how see-through a blinking pickup gets at its faintest (0 to 1).</summary>
         [Range(0f, 1f)] public float PickupBlinkMinAlpha = 0.2f;
 
-        /// <summary>Story 043: world width of each pickup's picture or square: x medkit, y power box, z repair part.</summary>
-        public Vector3 PickupSizes = new Vector3(0.7f, 0.7f, 0.7f);
+        /// <summary>Story 043: world width of the medkit's picture or square.</summary>
+        [Min(0.05f)] public float PickupMedkitSize = 0.7f;
 
-        /// <summary>Story 043: colour of each pickup (medkit, power box, repair part): the tint of the stand-in square and of its popup text. A real picture is drawn untinted.</summary>
+        /// <summary>Story 043: colour of each pickup (medkit): the tint of the stand-in square and of its popup text. A real picture is drawn untinted.</summary>
         public Color[] PickupColors =
         {
             new Color(0.3f, 0.85f, 0.35f, 1f),
-            new Color(1f, 0.6f, 0.15f, 1f),
-            new Color(0.35f, 0.65f, 1f, 1f),
         };
 
         /// <summary>Story 043: sorting order of pickups on the ground (below characters).</summary>
@@ -2609,8 +2590,8 @@ namespace LastWave.Config
         /// <summary>Story 043: bobs per second.</summary>
         [Min(0f)] public float PickupBobHz = 0.8f;
 
-        /// <summary>Story 043: text that floats up from the player who took a pickup (medkit, power box, repair part). {0} is the heal points, the boost seconds, the wall percent.</summary>
-        public string[] PickupPopupFormats = { "+{0} HP", "Power boost {0}s", "Wall +{0}%" };
+        /// <summary>Story 043: text that floats up from the player who took a pickup (medkit). {0} is the heal points.</summary>
+        public string[] PickupPopupFormats = { "+{0} HP" };
 
         /// <summary>Story 043: font size of that text, reference pixels.</summary>
         [Min(8)] public int PickupPopupFontSize = 26;

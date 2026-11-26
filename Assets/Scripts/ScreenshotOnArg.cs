@@ -101,15 +101,8 @@ public class ScreenshotOnArg : MonoBehaviour
         {
             switch (part.Trim().ToLowerInvariant())
             {
-                case "medkit": kinds.Add(LastWave.Items.PickupKind.Medkit); break;
-                case "power": case "powerbox": kinds.Add(LastWave.Items.PickupKind.PowerBox); break;
-                case "repair": kinds.Add(LastWave.Items.PickupKind.RepairPart); break;
-                case "all":
-                    kinds.Add(LastWave.Items.PickupKind.Medkit);
-                    kinds.Add(LastWave.Items.PickupKind.PowerBox);
-                    kinds.Add(LastWave.Items.PickupKind.RepairPart);
-                    break;
-                default: Debug.LogWarning($"--drop {part}: expected medkit|power|repair|all; skipped."); break;
+                case "medkit": case "all": kinds.Add(LastWave.Items.PickupKind.Medkit); break;
+                default: Debug.LogWarning($"--drop {part}: expected medkit; skipped."); break;
             }
         }
         if (kinds.Count > 0) LastWave.Items.PickupDrops.DebugDrop = kinds;

@@ -15,21 +15,17 @@ namespace LastWave.Items
     {
         /// <summary>Heals the player who takes it.</summary>
         Medkit = 0,
-        /// <summary>Gives the player who takes it a temporary damage and fire rate boost.</summary>
-        PowerBox = 1,
-        /// <summary>Repairs the wall a little at once.</summary>
-        RepairPart = 2,
     }
 
     /// <summary>Story 043: plain drop arithmetic with no scene or network dependency, so it can be unit tested later.</summary>
     public static class PickupRules
     {
         /// <summary>Number of <see cref="PickupKind"/>s.</summary>
-        public const int KindCount = 3;
+        public const int KindCount = 1;
 
         /// <summary>
-        /// Which pickup a kill drops, from one random roll. The row of <paramref name="kind"/> in <paramref name="chances"/> gives three
-        /// weights that add up to the chance of any drop (capped at 1; above 1 they are scaled down so the type stays in proportion).
+        /// Which pickup a kill drops, from one random roll. The row of <paramref name="kind"/> in <paramref name="chances"/> gives the
+        /// medkit chance (1 or more always drops). Only medkits drop since 2026-11-27.
         /// </summary>
         /// <param name="chances">The config table (<see cref="GameConfig.DropChances"/>).</param>
         /// <param name="kind">Enemy kind that died.</param>
@@ -42,17 +38,7 @@ namespace LastWave.Items
             {
                 var row = chances[i];
                 if (row == null || row.Kind != kind) continue;
-                float medkit = Mathf.Max(0f, row.Medkit), power = Mathf.Max(0f, row.Power), repair = Mathf.Max(0f, row.Repair);
-                float total = medkit + power + repair;
-                if (total <= 0f) return -1;
-                float scale = total > 1f ? 1f / total : 1f;
-                float point = roll;
-                if (point < medkit * scale) return (int)PickupKind.Medkit;
-                point -= medkit * scale;
-                if (point < power * scale) return (int)PickupKind.PowerBox;
-                point -= power * scale;
-                if (point < repair * scale) return (int)PickupKind.RepairPart;
-                return -1;
+                return roll < row.Medkit ? (int)PickupKind.Medkit : -1;
             }
             return -1;
         }
@@ -76,20 +62,16 @@ namespace LastWave.Items
         // Set by LastWaveSetup; a missing picture is null and the fallback look is built.
         [SerializeField] private Material _material;
         [SerializeField] private Texture2D _medkitTexture;
-        [SerializeField] private Texture2D _powerTexture;
-        [SerializeField] private Texture2D _repairTexture;
 
-        // Existing upgrade icon used on the stand-in square, per PickupKind (heart-like max health, fire rate, repair speed).
-        private static readonly UpgradeKind[] FallbackIcons = { UpgradeKind.MaxHealth, UpgradeKind.FireRate, UpgradeKind.RepairSpeed };
+        // Existing upgrade icon used on the stand-in square (heart-like max health).
+        private const UpgradeKind FallbackIcon = UpgradeKind.MaxHealth;
 
         private static readonly List<Pickup> AllList = new List<Pickup>();
-        private static BaseHealth _wall;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             AllList.Clear(); // domain reload is off in the editor
-            _wall = null;
         }
 
         /// <summary>Every spawned pickup on this machine. Do not modify.</summary>
@@ -159,10 +141,9 @@ namespace LastWave.Items
             _built = true;
             var config = GameConfig.Instance;
             int k = (int)Kind;
-            float size = k == 0 ? config.PickupSizes.x : k == 1 ? config.PickupSizes.y : config.PickupSizes.z;
-            size = Mathf.Max(0.05f, size);
+            float size = Mathf.Max(0.05f, config.PickupMedkitSize);
             var tint = config.PickupColors != null && k < config.PickupColors.Length ? config.PickupColors[k] : Color.white;
-            var texture = k == 0 ? _medkitTexture : k == 1 ? _powerTexture : _repairTexture;
+            var texture = _medkitTexture;
 
             var visual = new GameObject("Visual");
             visual.transform.SetParent(transform, false);
@@ -175,13 +156,13 @@ namespace LastWave.Items
                 return;
             }
 
-            // No picture imported yet: a tinted square with an existing upgrade icon on it, so the three kinds still tell apart.
+            // No picture imported yet: a tinted square with an existing upgrade icon on it, so it still reads as a pickup.
             _back = MakeRenderer("Back", config.PickupSortingOrder);
             _back.sprite = PlayerMovement.SquareSprite;
             _back.color = tint;
             _back.transform.localScale = new Vector3(size, size, 1f);
             if (config.UpgradeIconsTexture == null) return;
-            var icon = UiSkin.UpgradeIcon(FallbackIcons[k]);
+            var icon = UiSkin.UpgradeIcon(FallbackIcon);
             if (icon == null) return;
             _body = MakeRenderer("Icon", config.PickupSortingOrder + 1);
             float fit = size * 0.7f / Mathf.Max(icon.width, icon.height);
@@ -264,31 +245,10 @@ namespace LastWave.Items
         // Applies the effect to the player who touched it. False when it was not taken (see GameConfig.PickupSkipWhenUseless).
         private bool ServerTryApply(PlayerLife life, GameConfig config)
         {
-            switch (Kind)
-            {
-                case PickupKind.Medkit:
-                {
-                    var health = life.Health;
-                    if (config.PickupSkipWhenUseless && health.Health >= health.MaxHealth) return false;
-                    health.ServerSetHealth(health.Health + config.PickupMedkitHeal); // clamped to the player's max health
-                    return true;
-                }
-                case PickupKind.PowerBox:
-                {
-                    var upgrades = life.GetComponent<PlayerUpgrades>();
-                    if (upgrades == null) return false;
-                    upgrades.ServerGivePowerBuff(config.PowerBoxSeconds);
-                    return true;
-                }
-                default:
-                {
-                    if (_wall == null) _wall = FindFirstObjectByType<BaseHealth>();
-                    if (_wall == null || _wall.IsDestroyed || GameOutcome.IsOver) return false;
-                    if (config.PickupSkipWhenUseless && !_wall.NeedsRepair) return false;
-                    _wall.ServerHeal(config.PickupRepairFraction);
-                    return true;
-                }
-            }
+            var health = life.Health;
+            if (config.PickupSkipWhenUseless && health.Health >= health.MaxHealth) return false;
+            health.ServerSetHealth(health.Health + config.PickupMedkitHeal); // clamped to the player's max health
+            return true;
         }
 
         /// <summary>Server to everyone (host included), just before the despawn: this client's player took it. Shows the popup over that player.</summary>

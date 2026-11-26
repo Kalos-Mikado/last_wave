@@ -133,10 +133,6 @@ namespace LastWave.Player
         private readonly NetworkVariable<ulong> _levels = new NetworkVariable<ulong>(
             0UL, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        // Story 043: the power box buff. The flag is synced (the owner's own fire interval and everyone's bullets use it); the end time is server only.
-        private readonly NetworkVariable<bool> _powerBuff = new NetworkVariable<bool>(
-            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private float _powerUntil; // server: Time.time when the buff ends
 
         private readonly byte[] _serverOffer = new byte[UpgradeRules.MaxChoices];
         private readonly byte[] _scratch = new byte[UpgradeRules.MaxKinds];
@@ -178,12 +174,12 @@ namespace LastWave.Player
             {
                 int baseDamage = Config.BulletDamage;
                 if (baseDamage <= 0) return baseDamage;
-                return Mathf.Max(1, Mathf.RoundToInt(baseDamage * Multiplier(UpgradeKind.Damage) * RoleOrDefault.BulletDamageMultiplier * PowerDamageFactor));
+                return Mathf.Max(1, Mathf.RoundToInt(baseDamage * Multiplier(UpgradeKind.Damage) * RoleOrDefault.BulletDamageMultiplier));
             }
         }
 
         /// <summary>Seconds between two shots: the config interval divided by the fire rate multiplier.</summary>
-        public float FireInterval => Config.FireInterval / (Multiplier(UpgradeKind.FireRate) * PowerFireRateFactor);
+        public float FireInterval => Config.FireInterval / Multiplier(UpgradeKind.FireRate);
 
         /// <summary>Walking speed in world units per second: config speed times the move speed multiplier.</summary>
         public float MoveSpeed => Config.MoveSpeed * Multiplier(UpgradeKind.MoveSpeed);
@@ -196,21 +192,6 @@ namespace LastWave.Player
 
         /// <summary>How much faster than normal this player revives a friend (1 = normal; upgrade and role multipliers). Applied to the time they hold the key.</summary>
         public float ReviveSpeedMultiplier => Multiplier(UpgradeKind.ReviveSpeed) * RoleOrDefault.ReviveSpeedMultiplier;
-
-        /// <summary>Story 043: true on every machine while this player has a power box buff.</summary>
-        public bool PowerBuffActive => _powerBuff.Value;
-
-        private float PowerDamageFactor => _powerBuff.Value ? Config.PowerBoxDamageMultiplier : 1f;
-        private float PowerFireRateFactor => _powerBuff.Value ? Config.PowerBoxFireRateMultiplier : 1f;
-
-        /// <summary>Server only (story 043): starts, or restarts, the power box buff (damage and fire rate multipliers from config) for <paramref name="seconds"/>.</summary>
-        /// <param name="seconds">How long it lasts.</param>
-        public void ServerGivePowerBuff(float seconds)
-        {
-            if (!IsServer || !IsSpawned) return;
-            _powerUntil = Time.time + seconds;
-            _powerBuff.Value = true;
-        }
 
         /// <summary>Story 038: this player's role (from their confirmed character; same on every machine), or null for none.</summary>
         public RoleDefinition Role => LastWave.Network.CharacterSelection.RoleOf(OwnerClientId);
@@ -249,7 +230,6 @@ namespace LastWave.Player
         private void Update()
         {
             if (!IsSpawned || !IsServer) return;
-            if (_powerBuff.Value && Time.time >= _powerUntil) _powerBuff.Value = false; // story 043
 
             // The wave manager only exists in the Game scene; players carry over from the Menu scene.
             if (_waves == null && SceneManager.GetActiveScene().name == Config.GameSceneName)
@@ -358,7 +338,6 @@ namespace LastWave.Player
         {
             if (!IsServer || !IsSpawned) return;
             _levels.Value = 0UL;
-            _powerBuff.Value = false; // story 043
             ServerCloseOffer();
         }
 

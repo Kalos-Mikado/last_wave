@@ -1159,56 +1159,34 @@ MonoBehaviour:
   DownedIconOffsetY: 1.2
   DropChances:
   - Kind: 0
-    Medkit: 0.04
-    Power: 0.02
-    Repair: 0.02
+    Medkit: 0.08
   - Kind: 3
-    Medkit: 0.06
-    Power: 0.04
-    Repair: 0.03
+    Medkit: 0.13
   - Kind: 4
-    Medkit: 0.06
-    Power: 0.05
-    Repair: 0.04
+    Medkit: 0.15
   - Kind: 5
-    Medkit: 0.05
-    Power: 0.03
-    Repair: 0.05
+    Medkit: 0.13
   - Kind: 6
-    Medkit: 0.12
-    Power: 0.1
-    Repair: 0.08
+    Medkit: 0.3
   - Kind: 1
-    Medkit: 0.45
-    Power: 0.3
-    Repair: 0.25
+    Medkit: 1
   - Kind: 2
-    Medkit: 0.45
-    Power: 0.3
-    Repair: 0.25
+    Medkit: 1
   PickupMedkitHeal: 40
-  PowerBoxDamageMultiplier: 1.5
-  PowerBoxFireRateMultiplier: 1.5
-  PowerBoxSeconds: 15
-  PickupRepairFraction: 0.05
   PickupSkipWhenUseless: 1
   PickupRadius: 0.9
   PickupLifetimeSeconds: 20
   PickupBlinkSeconds: 5
   PickupBlinkHz: 4
   PickupBlinkMinAlpha: 0.2
-  PickupSizes: {x: 0.7, y: 0.7, z: 0.7}
+  PickupMedkitSize: 0.7
   PickupColors:
   - {r: 0.3, g: 0.85, b: 0.35, a: 1}
-  - {r: 1, g: 0.6, b: 0.15, a: 1}
-  - {r: 0.35, g: 0.65, b: 1, a: 1}
   PickupSortingOrder: -1
   PickupBobHeight: 0.08
   PickupBobHz: 0.8
   PickupPopupFormats:
   - +{0} HP
-  - Power boost {0}s
-  - Wall +{0}%
   PickupPopupFontSize: 26
   PickupPopupSeconds: 1.2
   PickupPopupRise: 1

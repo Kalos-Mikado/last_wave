@@ -48,9 +48,9 @@ namespace LastWave.EditorTools
         private const string AcidPrefabPath = "Assets/Prefabs/Acid.prefab";                   // story 031
         private const string AcidTexturePath = "Assets/Art/Enemies/Map1/acid.png";            // story 031: one glob, head right
         private const string PickupPrefabPath = "Assets/Prefabs/Pickup.prefab";                 // story 043
-        private const string PickupArtFolder = "Assets/Art/Items/";                           // story 043: drop the three pictures here (names below), then run Build Scenes and Prefabs
-        private static readonly string[] PickupArtFiles = { "pickup-medkit.png", "pickup-power.png", "pickup-repair.png" }; // story 043: medkit, power box, repair part
-        private static readonly string[] PickupTextureFields = { "_medkitTexture", "_powerTexture", "_repairTexture" };
+        private const string PickupArtFolder = "Assets/Art/Items/";                           // story 043: drop the medkit picture here (names below), then run Build Scenes and Prefabs
+        private static readonly string[] PickupArtFiles = { "pickup-medkit.png" }; // story 043: medkit only (2026-11-27)
+        private static readonly string[] PickupTextureFields = { "_medkitTexture" };
         private static GameObject _pickupPrefab;                                              // story 043: set in Run for BuildScene (PickupDrops needs it)
         private static readonly string[] WallTexturePaths =   // story 048: segment, gate, damaged, destroyed
         {
