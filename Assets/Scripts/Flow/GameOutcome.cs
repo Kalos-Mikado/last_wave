@@ -236,6 +236,7 @@ namespace LastWave.Flow
             // Everyone re-arms the "everyone is dead" check on a restart (its flag would block the next game).
             if (result == GameResult.None && _defeat != null) _defeat.ResetLocal();
             OnOutcomeChanged?.Invoke(result);
+            LastWave.Audio.GameAudio.OnOutcome(result); // 2026-11-29: the result sting on every machine
         }
 
         private System.Collections.IEnumerator ForceAfterDelay(GameResult forced)

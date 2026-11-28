@@ -283,6 +283,7 @@ namespace LastWave.Player
             _localOfferCount = Mathf.Clamp(count, 0, UpgradeRules.MaxChoices);
             for (int i = 0; i < _localOfferCount; i++) _localOffer[i] = UpgradeRules.UnpackOffer(packedKinds, i);
             OfferVersion++;
+            if (_localOfferCount > 0) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.RestStart);
         }
 
         /// <summary>Tells the owner the offer is closed (picked, rest over, game over or restart). Server to owner only.</summary>

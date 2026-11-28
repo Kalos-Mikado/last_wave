@@ -54,10 +54,10 @@ namespace LastWave.UI
         /// <summary>Master volume, 0 to 1 (saved, or being previewed while the panel is open).</summary>
         public static float MasterVolume { get; private set; } = 1f;
 
-        /// <summary>Music volume, 0 to 1. Nothing plays music yet; a later audio system reads it.</summary>
+        /// <summary>Music volume, 0 to 1 (read live by GameAudio for the music).</summary>
         public static float MusicVolume { get; private set; } = 1f;
 
-        /// <summary>Sound effects volume, 0 to 1. Nothing plays effects yet; a later audio system reads it.</summary>
+        /// <summary>Sound effects volume, 0 to 1 (read by GameAudio for every effect).</summary>
         public static float SfxVolume { get; private set; } = 1f;
 
         /// <summary>

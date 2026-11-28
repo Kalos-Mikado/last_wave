@@ -418,6 +418,8 @@ namespace LastWave.Player
         private void HandleStateChanged(byte previous, byte current)
         {
             ApplyLook();
+            if ((PlayerState)current == PlayerState.Downed && (PlayerState)previous == PlayerState.Standing) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.PlayerDown, transform.position);
+            else if ((PlayerState)current == PlayerState.Standing && (PlayerState)previous == PlayerState.Downed) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.PlayerRevive, transform.position);
             OnStateChanged?.Invoke((PlayerState)previous, (PlayerState)current);
         }
 

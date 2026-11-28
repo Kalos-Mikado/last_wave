@@ -109,6 +109,7 @@ namespace LastWave.Player
         [Rpc(SendTo.ClientsAndHost)]
         public void ShotFiredRpc()
         {
+            LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.Shoot, transform.position);
             OnShotFired?.Invoke();
         }
 

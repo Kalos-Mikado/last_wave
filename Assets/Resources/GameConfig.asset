@@ -1140,6 +1140,123 @@ MonoBehaviour:
   DebugForceOutcomeDelaySeconds: 1
   MenuSceneName: Menu
   GameSceneName: Game
+  Sounds:
+  - Id: 0
+    File: ui-click
+    Volume: 0.6
+    MinInterval: 0.03
+    PitchJitter: 0
+  - Id: 1
+    File: player-shoot
+    Volume: 0.35
+    MinInterval: 0.04
+    PitchJitter: 0.06
+  - Id: 2
+    File: bullet-hit
+    Volume: 0.3
+    MinInterval: 0.03
+    PitchJitter: 0.1
+  - Id: 3
+    File: enemy-attack
+    Volume: 0.45
+    MinInterval: 0.08
+    PitchJitter: 0.1
+  - Id: 4
+    File: enemy-death
+    Volume: 0.55
+    MinInterval: 0.05
+    PitchJitter: 0.1
+  - Id: 5
+    File: bomber-explode
+    Volume: 0.85
+    MinInterval: 0.05
+    PitchJitter: 0.05
+  - Id: 6
+    File: spitter-spit
+    Volume: 0.5
+    MinInterval: 0.1
+    PitchJitter: 0.08
+  - Id: 7
+    File: miniboss-roar
+    Volume: 0.85
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 8
+    File: boss-roar
+    Volume: 1
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 9
+    File: boss-death
+    Volume: 1
+    MinInterval: 0.5
+    PitchJitter: 0
+  - Id: 10
+    File: wall-hit
+    Volume: 0.5
+    MinInterval: 0.12
+    PitchJitter: 0.1
+  - Id: 11
+    File: wall-crack
+    Volume: 0.8
+    MinInterval: 0.5
+    PitchJitter: 0
+  - Id: 12
+    File: wall-destroyed
+    Volume: 1
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 13
+    File: player-hurt
+    Volume: 0.6
+    MinInterval: 0.1
+    PitchJitter: 0.08
+  - Id: 14
+    File: player-down
+    Volume: 0.8
+    MinInterval: 0.3
+    PitchJitter: 0
+  - Id: 15
+    File: player-revive
+    Volume: 0.8
+    MinInterval: 0.3
+    PitchJitter: 0
+  - Id: 16
+    File: wall-repair
+    Volume: 0.5
+    MinInterval: 0.4
+    PitchJitter: 0.08
+  - Id: 17
+    File: pickup-medkit
+    Volume: 0.8
+    MinInterval: 0.1
+    PitchJitter: 0
+  - Id: 18
+    File: wave-start
+    Volume: 0.9
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 19
+    File: wave-clear
+    Volume: 0.8
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 20
+    File: victory
+    Volume: 1
+    MinInterval: 1
+    PitchJitter: 0
+  - Id: 21
+    File: defeat
+    Volume: 1
+    MinInterval: 1
+    PitchJitter: 0
+  MusicMenuFile: music-menu
+  MusicBattleFile: music-battle
+  MusicBossFile: music-boss
+  MusicLevel: 0.6
+  MusicFadeSeconds: 1.2
+  SoundOffscreenFadeDistance: 10
   DownedArrowSize: 40
   DownedArrowEdgeMargin: {x: 24, y: 110, z: 24, w: 150}
   DownedArrowShowDistance: 1

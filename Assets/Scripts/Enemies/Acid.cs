@@ -50,6 +50,7 @@ namespace LastWave.Enemies
         /// </summary>
         public override void OnNetworkSpawn()
         {
+            LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.SpitterSpit, transform.position);
             if (IsServer && !Live.Contains(this)) Live.Add(this);
             var config = GameConfig.Instance;
             var renderer = GetComponent<SpriteRenderer>();

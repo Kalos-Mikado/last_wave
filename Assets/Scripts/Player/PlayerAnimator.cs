@@ -372,7 +372,11 @@ namespace LastWave.Player
             }
             if (now < _getUpUntil) return Clip.GetUp;
             if (now < _hurtUntil) return Clip.Hurt;
-            if (_repair.IsInteractingSynced) return Clip.Repair;
+            if (_repair.IsInteractingSynced)
+            {
+                if (!_repair.IsRevivingShown) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.Repair, transform.position); // repeats every Repair MinInterval
+                return Clip.Repair;
+            }
             if (now < _movingUntil) return Clip.Walk;
             return Clip.Idle;
         }

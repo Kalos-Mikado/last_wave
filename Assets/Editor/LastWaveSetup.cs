@@ -116,6 +116,7 @@ namespace LastWave.EditorTools
             }
             foreach (var path in WallTexturePaths) EnsureReadable(path); // story 048: the front face is traced from the alpha
             AssignUiArt(config);
+            StreamMusic(); // 2026-11-29: music files stream from disk instead of loading whole into memory
             AssignCharacterArt(config);
             AssignMapArt(config);
             SetGameIcon();
@@ -212,6 +213,23 @@ namespace LastWave.EditorTools
         }
 
         // Story 021: the texture at path made Read/Write (UiSkin trims it), or current when no texture is there.
+        // 2026-11-29: every music-*.wav/ogg/mp3 under Assets/Resources/Audio/ is set to Streaming (long tracks; effects stay in memory).
+        private static void StreamMusic()
+        {
+            const string folder = "Assets/Resources/Audio";
+            if (!AssetDatabase.IsValidFolder(folder)) return;
+            foreach (var guid in AssetDatabase.FindAssets("music- t:AudioClip", new[] { folder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is AudioImporter importer)) continue;
+                var settings = importer.defaultSampleSettings;
+                if (settings.loadType == AudioClipLoadType.Streaming) continue;
+                settings.loadType = AudioClipLoadType.Streaming;
+                importer.defaultSampleSettings = settings;
+                importer.SaveAndReimport();
+            }
+        }
+
         private static Texture2D LoadOptionalTexture(string path, Texture2D current)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter)) return current;

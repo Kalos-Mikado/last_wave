@@ -403,6 +403,26 @@ namespace LastWave.Config
         public bool IsPercent = true;
     }
 
+    /// <summary>2026-11-29: one row of <see cref="GameConfig.Sounds"/>: the file and the playback of one sound effect.</summary>
+    [System.Serializable]
+    public sealed class SoundDefinition
+    {
+        /// <summary>Which sound this row is for.</summary>
+        public LastWave.Audio.SoundId Id;
+
+        /// <summary>File name without extension under Assets/Resources/Audio/ (wav, ogg or mp3). Empty = silent.</summary>
+        public string File = "";
+
+        /// <summary>Loudness, 0 to 1, before the Effects and Master sliders.</summary>
+        [Range(0f, 1f)] public float Volume = 0.7f;
+
+        /// <summary>Seconds before the same sound can start again (many enemies dying at once play it once).</summary>
+        [Min(0f)] public float MinInterval = 0.05f;
+
+        /// <summary>Random pitch change each time (0.05 = up to 5% higher or lower), so repeats sound less alike.</summary>
+        [Range(0f, 0.5f)] public float PitchJitter = 0.05f;
+    }
+
     /// <summary>Story 043: one row of <see cref="GameConfig.DropChances"/>: the drop weights of one enemy kind. The three add up to the chance of any drop.</summary>
     [System.Serializable]
     public sealed class DropChanceDefinition
@@ -2506,6 +2526,62 @@ namespace LastWave.Config
 
         /// <summary>Scene the host loads for everyone when pressing Start.</summary>
         public string GameSceneName = "Game";
+
+        // ---- 2026-11-29: sound and music. Files go in Assets/Resources/Audio/ (wav, ogg or mp3); a missing file is silent. ----
+
+        /// <summary>One row per sound effect: file name, loudness, the shortest gap between two plays and a little random pitch.</summary>
+        public SoundDefinition[] Sounds =
+        {
+            new SoundDefinition { Id = LastWave.Audio.SoundId.UiClick, File = "ui-click", Volume = 0.6f, MinInterval = 0.03f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Shoot, File = "player-shoot", Volume = 0.35f, MinInterval = 0.04f, PitchJitter = 0.06f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.BulletHit, File = "bullet-hit", Volume = 0.3f, MinInterval = 0.03f, PitchJitter = 0.1f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.EnemyAttack, File = "enemy-attack", Volume = 0.45f, MinInterval = 0.08f, PitchJitter = 0.1f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.EnemyDeath, File = "enemy-death", Volume = 0.55f, MinInterval = 0.05f, PitchJitter = 0.1f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.BomberExplode, File = "bomber-explode", Volume = 0.85f, MinInterval = 0.05f, PitchJitter = 0.05f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.SpitterSpit, File = "spitter-spit", Volume = 0.5f, MinInterval = 0.1f, PitchJitter = 0.08f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.MiniBossRoar, File = "miniboss-roar", Volume = 0.85f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.BossRoar, File = "boss-roar", Volume = 1f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.BossDeath, File = "boss-death", Volume = 1f, MinInterval = 0.5f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.WallHit, File = "wall-hit", Volume = 0.5f, MinInterval = 0.12f, PitchJitter = 0.1f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.WallCrack, File = "wall-crack", Volume = 0.8f, MinInterval = 0.5f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.WallDestroyed, File = "wall-destroyed", Volume = 1f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.PlayerHurt, File = "player-hurt", Volume = 0.6f, MinInterval = 0.1f, PitchJitter = 0.08f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.PlayerDown, File = "player-down", Volume = 0.8f, MinInterval = 0.3f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.PlayerRevive, File = "player-revive", Volume = 0.8f, MinInterval = 0.3f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Repair, File = "wall-repair", Volume = 0.5f, MinInterval = 0.4f, PitchJitter = 0.08f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Medkit, File = "pickup-medkit", Volume = 0.8f, MinInterval = 0.1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.WaveStart, File = "wave-start", Volume = 0.9f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.RestStart, File = "wave-clear", Volume = 0.8f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Victory, File = "victory", Volume = 1f, MinInterval = 1f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Defeat, File = "defeat", Volume = 1f, MinInterval = 1f, PitchJitter = 0f },
+        };
+
+        /// <summary>Music file (under Assets/Resources/Audio/) for the main menu and the lobby; loops.</summary>
+        public string MusicMenuFile = "music-menu";
+
+        /// <summary>Music file for the battle; loops.</summary>
+        public string MusicBattleFile = "music-battle";
+
+        /// <summary>Music file while a boss is alive; loops.</summary>
+        public string MusicBossFile = "music-boss";
+
+        /// <summary>Loudness of the music, 0 to 1, before the Music and Master sliders.</summary>
+        [Range(0f, 1f)] public float MusicLevel = 0.6f;
+
+        /// <summary>Seconds a track takes to fade out (and the next to fade in) when the music changes.</summary>
+        [Min(0f)] public float MusicFadeSeconds = 1.2f;
+
+        /// <summary>World units beyond the camera's view over which a sound that happened there fades to silence.</summary>
+        [Min(0f)] public float SoundOffscreenFadeDistance = 10f;
+
+        /// <summary>The row of <see cref="Sounds"/> for a sound, or null.</summary>
+        /// <param name="id">Which sound.</param>
+        public SoundDefinition GetSound(LastWave.Audio.SoundId id)
+        {
+            if (Sounds == null) return null;
+            for (int i = 0; i < Sounds.Length; i++) if (Sounds[i] != null && Sounds[i].Id == id) return Sounds[i];
+            return null;
+        }
 
         // ---- Story 039: arrows and icons for downed allies ----
 

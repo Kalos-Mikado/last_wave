@@ -63,6 +63,7 @@ namespace LastWave.Player
         [Rpc(SendTo.ClientsAndHost)]
         public void HitRpc(Vector2 position)
         {
+            LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.BulletHit, position);
             var config = GameConfig.Instance;
             var sheet = SpriteSheet.GetGrid(_impactTexture, config.ImpactSheetColumns, config.ImpactSheetRows,
                 config.ImpactPixelsPerUnit, new Vector2(0.5f, 0.5f));

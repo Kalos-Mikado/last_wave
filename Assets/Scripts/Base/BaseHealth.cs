@@ -271,6 +271,7 @@ namespace LastWave.Base
             ApplyLook();
 
             if (previous != shown) OnHealthChanged?.Invoke(previous, shown);
+            if (shown < previous && !destroyed) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.WallHit);
             if (destroyed && !wasDestroyed) OnBaseDestroyed?.Invoke();
         }
 
@@ -280,6 +281,8 @@ namespace LastWave.Base
             if (_city == null) return;
             int index = _destroyed ? 2 : BaseRules.LookIndexFor(_shown, _max, _config.WallDamagedThreshold, _config.WallDestroyedThreshold);
             if (index == _shownLook) return;
+            if (_shownLook >= 0 && index > _shownLook) // the wall got worse (not the first look, not a repair or restart)
+                LastWave.Audio.GameAudio.Play(index == 2 ? LastWave.Audio.SoundId.WallDestroyed : LastWave.Audio.SoundId.WallCrack);
             _shownLook = index;
             _city.SetLook(index);
         }

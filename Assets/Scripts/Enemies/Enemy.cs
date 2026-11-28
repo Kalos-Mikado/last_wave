@@ -339,6 +339,9 @@ namespace LastWave.Enemies
         public void DiedRpc()
         {
             _died = true;
+            var sound = Kind == EnemyKind.Bomber ? LastWave.Audio.SoundId.BomberExplode
+                : Kind == EnemyKind.Boss || Kind == EnemyKind.MiniBoss ? LastWave.Audio.SoundId.BossDeath : LastWave.Audio.SoundId.EnemyDeath;
+            LastWave.Audio.GameAudio.Play(sound, transform.position);
         }
 
         private void Update()

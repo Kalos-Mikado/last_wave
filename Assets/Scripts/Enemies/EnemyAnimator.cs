@@ -56,6 +56,7 @@ namespace LastWave.Enemies
         private float _attackStart;
         private float _movingUntil;
         private bool _wasAttacking;
+        private bool _roared;         // 2026-11-29: this boss or mini-boss has played its arrival roar
         private Vector2 _lastPosition;
         private PolygonCollider2D _hitbox;     // story 015: the root's solid hitbox
         private SpriteHitbox _hitboxShape;     // the current kind's traced polygon (both facings)
@@ -98,6 +99,11 @@ namespace LastWave.Enemies
         private void ApplyKind(EnemyKind kind)
         {
             _shownKind = kind;
+            if (!_roared && (kind == EnemyKind.Boss || kind == EnemyKind.MiniBoss))
+            {
+                _roared = true; // once per enemy: a boss or mini-boss arriving roars
+                LastWave.Audio.GameAudio.Play(kind == EnemyKind.Boss ? LastWave.Audio.SoundId.BossRoar : LastWave.Audio.SoundId.MiniBossRoar);
+            }
             var look = _config.GetEnemyLook(kind);
             _animSpeed = look.AnimationSpeed;
             Texture2D texture = _config.GetEnemySheet(kind);
@@ -153,7 +159,11 @@ namespace LastWave.Enemies
             SyncHitboxFacing();
 
             bool attacking = _enemy.IsAttacking;
-            if (attacking && !_wasAttacking) _attackStart = now;
+            if (attacking && !_wasAttacking)
+            {
+                _attackStart = now;
+                LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.EnemyAttack, transform.position);
+            }
             _wasAttacking = attacking;
 
             Clip want = attacking ? Clip.Attack : now < _movingUntil ? Clip.Walk : Clip.Idle;

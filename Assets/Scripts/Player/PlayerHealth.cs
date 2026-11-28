@@ -196,6 +196,7 @@ namespace LastWave.Player
             // respawn start from 0, an upgrade or the wave heal jumps more than a regen tick, and full health hides it.
             int maxTick = Mathf.CeilToInt(_config.HealthRegenPerSecond * _config.HudRegenIconHoldSeconds) + 1;
             if (previous > 0 && current > previous && current - previous <= maxTick && IsStanding) _lastRegenRise = Time.time;
+            if (current < previous && current > 0) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.PlayerHurt, transform.position); // reaching 0 plays the down sound
             OnHealthChanged?.Invoke(previous, current);
         }
 

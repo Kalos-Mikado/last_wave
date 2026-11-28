@@ -131,6 +131,7 @@ namespace LastWave.UI
             var saved = GUI.matrix;
             GUIUtility.ScaleAroundPivot(new Vector2(art, art), rect.position);
             bool clicked = GUI.Button(new Rect(rect.position, rect.size / art), GUIContent.none, selected ? _buttonSelected : _button);
+            if (clicked) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.UiClick);
             GUI.matrix = saved;
             Label(rect, text, referenceFontSize, TextAnchor.MiddleCenter, GameConfig.Instance.UiTextColor, FontStyle.Bold);
             return clicked;
@@ -336,6 +337,7 @@ namespace LastWave.UI
         public static bool ImageButton(Rect rect, Texture2D picture)
         {
             bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (clicked) LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.UiClick);
             if (Event.current.type == EventType.Repaint)
             {
                 var previous = GUI.color;

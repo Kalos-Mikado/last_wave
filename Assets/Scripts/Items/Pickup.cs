@@ -256,6 +256,7 @@ namespace LastWave.Items
         [Rpc(SendTo.ClientsAndHost)]
         public void TakenRpc(ulong takerClientId)
         {
+            LastWave.Audio.GameAudio.Play(LastWave.Audio.SoundId.Medkit, transform.position);
             PickupDrops.ShowPopup(Kind, takerClientId, transform.position);
         }
     }
