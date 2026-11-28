@@ -90,6 +90,7 @@ namespace LastWave.EditorTools
         private const string CheckboxOffTexturePath = "Assets/Art/UI/checkbox-off.png";     // story 021, optional
         private const string CheckboxOnTexturePath = "Assets/Art/UI/checkbox-on.png";       // story 021, optional
         private const string ArrowLeftTexturePath = "Assets/Art/UI/arrow-left.png";         // story 021, optional
+        private const string LobbyBackgroundTexturePath = "Assets/Art/UI/lobby-background.png"; // 2026-11-29: lobby / character select, optional
         private const string ArrowRightTexturePath = "Assets/Art/UI/arrow-right.png";       // story 021, optional
         private const string NetworkManagerPrefabPath = "Assets/Prefabs/NetworkManager.prefab";
         private const string ScenesFolder = "Assets/Scenes";
@@ -205,6 +206,7 @@ namespace LastWave.EditorTools
             config.UiCheckboxOffTexture = LoadOptionalTexture(CheckboxOffTexturePath, config.UiCheckboxOffTexture);
             config.UiCheckboxOnTexture = LoadOptionalTexture(CheckboxOnTexturePath, config.UiCheckboxOnTexture);
             config.UiArrowLeftTexture = LoadOptionalTexture(ArrowLeftTexturePath, config.UiArrowLeftTexture);
+            config.LobbyBackgroundTexture = LoadOptionalTexture(LobbyBackgroundTexturePath, config.LobbyBackgroundTexture); // 2026-11-29, optional
             config.UiArrowRightTexture = LoadOptionalTexture(ArrowRightTexturePath, config.UiArrowRightTexture);
             EditorUtility.SetDirty(config);
         }

@@ -1126,41 +1126,82 @@ namespace LastWave.Config
             return Roles[characterIndex];
         }
 
-        /// <summary>Story 038: height in reference pixels of the role text block under each character card.</summary>
-        [Min(0f)] public float CharacterRoleHeight = 120f;
 
-        /// <summary>Story 038: gap in reference pixels between a card and its role text.</summary>
-        [Min(0f)] public float CharacterRoleGap = 6f;
 
         /// <summary>Story 038: font size of the role name on the select screen.</summary>
-        [Min(8)] public int CharacterRoleNameFontSize = 22;
+        [Min(8)] public int CharacterRoleNameFontSize = 30;
 
         /// <summary>Story 038: font size of the role description on the select screen.</summary>
-        [Min(8)] public int CharacterRoleDescriptionFontSize = 17;
+        [Min(8)] public int CharacterRoleDescriptionFontSize = 22;
 
         /// <summary>Story 038: colour of the role name on the select screen.</summary>
         public Color CharacterRoleNameColor = new Color(1f, 0.85f, 0.4f, 1f);
 
-        /// <summary>Story 023: top-left of the character-select title in reference pixels (see <see cref="UiReferenceHeight"/>); the cards sit under it, to the right of the lobby panel.</summary>
-        public Vector2 CharacterSelectPosition = new Vector2(580f, 290f);
+        // ---- 2026-11-29: character carousel on the lobby screen (reference pixels, see UiReferenceHeight). ----
 
-        /// <summary>Story 023: size of one character card in reference pixels (same proportions as the upgrade card, whose frame it reuses).</summary>
-        public Vector2 CharacterSelectCardSize = new Vector2(180f, 276f);
+        /// <summary>Centre of the shown character, in reference pixels from the top-left (right of the lobby panel).</summary>
+        public Vector2 CarouselCentre = new Vector2(1430f, 600f);
 
-        /// <summary>Story 023: gap between cards, in reference pixels.</summary>
-        [Min(0f)] public float CharacterSelectCardGap = 16f;
+        /// <summary>Height the character's sheet cell is drawn at, in reference pixels (the figure fills most of it).</summary>
+        [Min(10f)] public float CarouselCharacterHeight = 520f;
 
-        /// <summary>Story 023: height of the title row above the cards, in reference pixels.</summary>
-        [Min(0f)] public float CharacterSelectTitleHeight = 44f;
+        /// <summary>Size of the left and right arrow buttons, in reference pixels.</summary>
+        [Min(10f)] public float CarouselArrowSize = 100f;
+
+        /// <summary>Horizontal distance from the character's centre to each arrow's centre, in reference pixels.</summary>
+        [Min(0f)] public float CarouselArrowOffset = 400f;
+
+        /// <summary>Top of the "Choose your character" title, in reference pixels.</summary>
+        public float CarouselTitleY = 230f;
+
+        /// <summary>Width of the title plate and of the info panel under the character, in reference pixels.</summary>
+        [Min(10f)] public float CarouselTextWidth = 600f;
+
+        /// <summary>Space between the edge of the title plate and info panel and their text (x left/right, y top/bottom), in reference pixels.</summary>
+        public Vector2 CarouselPanelPadding = new Vector2(40f, 34f);
+
+        /// <summary>Gap above the name and above the dots, in reference pixels.</summary>
+        [Min(0f)] public float CarouselTextGap = 8f;
+
+        /// <summary>Size of each dot (one per character) and the gap between dots, in reference pixels.</summary>
+        [Min(1f)] public float CarouselDotSize = 16f;
+
+        /// <summary>Gap between dots, in reference pixels.</summary>
+        [Min(0f)] public float CarouselDotGap = 18f;
+
+        /// <summary>Colour of the dot of the character being shown.</summary>
+        public Color CarouselDotActiveColor = new Color(1f, 0.85f, 0.4f, 1f);
+
+        /// <summary>Colour of the other dots (a character someone else confirmed uses <see cref="CharacterTakenDimColor"/>).</summary>
+        public Color CarouselDotColor = new Color(0.75f, 0.75f, 0.8f, 0.8f);
+
+        /// <summary>Size of the soft shadow under the character's feet (width, height), in reference pixels.</summary>
+        public Vector2 CarouselShadowSize = new Vector2(300f, 56f);
+
+        /// <summary>Height of the shadow's centre above the bottom of the character's cell, as a share of the cell height.</summary>
+        [Range(0f, 0.5f)] public float CarouselShadowRaise = 0.06f;
+
+        /// <summary>Colour of the shadow under the character (alpha = darkness at its centre).</summary>
+        public Color CarouselShadowColor = new Color(0f, 0f, 0f, 0.55f);
+
+        /// <summary>Lobby background picture (Art/UI/lobby-background.png, optional). Empty: the menu picture tinted with <see cref="LobbyBackgroundTint"/>.</summary>
+        public Texture2D LobbyBackgroundTexture;
+
+        /// <summary>Tint of the menu picture used as the lobby background when there is no lobby picture (darker = calmer behind the panels).</summary>
+        public Color LobbyBackgroundTint = new Color(0.45f, 0.45f, 0.5f, 1f);
+
+
+
+
 
         /// <summary>Story 023: font size of the title, in reference pixels.</summary>
-        [Min(8)] public int CharacterSelectTitleFontSize = 28;
+        [Min(8)] public int CharacterSelectTitleFontSize = 36;
 
         /// <summary>Story 023: font size of a card's name line, in reference pixels.</summary>
-        [Min(8)] public int CharacterSelectNameFontSize = 22;
+        [Min(8)] public int CharacterSelectNameFontSize = 40;
 
         /// <summary>Story 023: font size of a card's status line (Free, You, Player N), in reference pixels.</summary>
-        [Min(8)] public int CharacterSelectStatusFontSize = 18;
+        [Min(8)] public int CharacterSelectStatusFontSize = 24;
 
         /// <summary>Story 023: title above the cards.</summary>
         public string CharacterSelectTitleText = "Choose your character";
@@ -1845,14 +1886,33 @@ namespace LastWave.Config
         /// <summary>Screen height, in pixels, at which the reference-pixel sizes below are drawn 1:1 (1080). A 720 px screen draws them at 2/3.</summary>
         [Min(1f)] public float UiReferenceHeight = 1080f;
 
+        /// <summary>
+        /// 2026-11-29: every UI size is multiplied by this on top of the screen-height scale (1 = the old size, 0.85 = 15% smaller).
+        /// The UI still grows and shrinks with the screen height, so its layout looks the same at every 16:9 resolution.
+        /// </summary>
+        [Range(0.3f, 1.5f)] public float UiSizeMultiplier = 0.85f;
+
         /// <summary>Where the logo is drawn, in reference pixels from the top-left (x, y, width, height). The logo keeps its aspect inside this box.</summary>
-        public Rect MenuLogoRect = new Rect(60f, 110f, 500f, 150f);
+        public Rect MenuLogoRect = new Rect(80f, 90f, 640f, 180f);
+
 
         /// <summary>Top-left corner of the menu panel, in reference pixels. Left of the base in the menu picture, under the logo.</summary>
         public Vector2 MenuPanelPosition = new Vector2(80f, 300f);
 
         /// <summary>Menu panel width in reference pixels. Its height follows the rows it holds.</summary>
-        [Min(1f)] public float MenuPanelWidth = 460f;
+        [Min(1f)] public float MenuPanelWidth = 640f;
+
+        /// <summary>2026-11-29: width of the lobby (room) panel beside the character carousel, in reference pixels.</summary>
+        [Min(1f)] public float LobbyPanelWidth = 500f;
+
+        /// <summary>2026-11-29: true = the logo and the menu panel (or the lobby panel) are centred vertically as one block; false = <see cref="MenuPanelPosition"/>.y.</summary>
+        public bool MenuCenterVertically = true;
+
+        /// <summary>2026-11-29: gap between the logo and the panel under it, in reference pixels.</summary>
+        [Min(0f)] public float MenuLogoGap = 30f;
+
+        /// <summary>2026-11-29: smallest space kept above a centred block (a tall page starts here), in reference pixels.</summary>
+        [Min(0f)] public float MenuEdgeMargin = 40f;
 
         /// <summary>Space between the panel edge and its rows, in reference pixels (x left and right, y top and bottom); keeps the rows inside the panel frame.</summary>
         public Vector2 MenuPanelPadding = new Vector2(48f, 46f);
@@ -1913,7 +1973,7 @@ namespace LastWave.Config
         // The pages use the menu panel (MenuPanelPosition, MenuPanelPadding, MenuButtonHeight, MenuRowSpacing) like the other menu pages.
 
         /// <summary>Story 027: width of the Free Play page's panel (wider than <see cref="MenuPanelWidth"/> so the three difficulty buttons sit side by side).</summary>
-        [Min(1f)] public float FreePlayPanelWidth = 880f;
+        [Min(1f)] public float FreePlayPanelWidth = 640f;
 
         /// <summary>Story 027: heading above the difficulty buttons.</summary>
         public string FreePlayDifficultyTitleText = "Choose a difficulty";
@@ -2178,6 +2238,16 @@ namespace LastWave.Config
 
         /// <summary>Story 021: the mode "Fullscreen: On" applies. FullScreenWindow is borderless at the chosen resolution; ExclusiveFullScreen changes the display mode.</summary>
         public FullScreenMode SettingsFullscreenMode = FullScreenMode.FullScreenWindow;
+
+        /// <summary>
+        /// 2026-11-29: the resolutions the Setting screen offers, all 16:9 so the game looks the same at each one; sizes larger
+        /// than the desktop are left out. Windowed is always a normal window (at the desktop size it is moved to the top-left corner).
+        /// </summary>
+        public Vector2Int[] SettingsResolutions =
+        {
+            new Vector2Int(1280, 720), new Vector2Int(1366, 768), new Vector2Int(1600, 900),
+            new Vector2Int(1920, 1080), new Vector2Int(2560, 1440), new Vector2Int(3840, 2160),
+        };
 
         /// <summary>Story 021: when true the master volume also sets <c>AudioListener.volume</c>, so any sound added later follows it without code.</summary>
         public bool SettingsMasterDrivesAudioListener = true;

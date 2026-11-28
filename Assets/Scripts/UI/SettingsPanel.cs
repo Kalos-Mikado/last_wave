@@ -117,7 +117,7 @@ namespace LastWave.UI
                 if (Resolutions.Count > 0)
                 {
                     var size = Resolutions[Nearest(savedWidth, savedHeight)];
-                    Screen.SetResolution(size.x, size.y, fullscreen ? config.SettingsFullscreenMode : FullScreenMode.Windowed);
+                    Screen.SetResolution(size.x, size.y, ModeFor(size, fullscreen));
                 }
             }
 
@@ -132,7 +132,7 @@ namespace LastWave.UI
             if (Resolutions.Count > 0)
             {
                 var size = Resolutions[_pendingResolution];
-                Screen.SetResolution(size.x, size.y, _pendingFullscreen ? GameConfig.Instance.SettingsFullscreenMode : FullScreenMode.Windowed);
+                Screen.SetResolution(size.x, size.y, ModeFor(size, _pendingFullscreen));
                 PlayerPrefs.SetInt(FullscreenKey, _pendingFullscreen ? 1 : 0);
                 PlayerPrefs.SetInt(WidthKey, size.x);
                 PlayerPrefs.SetInt(HeightKey, size.y);
@@ -151,23 +151,80 @@ namespace LastWave.UI
             if (GameConfig.Instance.SettingsMasterDrivesAudioListener) AudioListener.volume = MasterVolume;
         }
 
-        // The display's modes, one per width x height (refresh rates merged), smallest first, with their labels. Windowed,
-        // only sizes strictly smaller than the desktop in both width and height, so the window's title bar stays on-screen.
-        // If nothing qualifies (or the Editor lists nothing), the current window size is the only entry.
+        // 2026-11-29: the 16:9 sizes from GameConfig.SettingsResolutions that fit the desktop, smallest first, with their
+        // labels (the same list windowed and fullscreen). If none fits, the smallest configured size is the only entry.
         private static void ListResolutions(bool fullscreen)
         {
             Resolutions.Clear();
             ResolutionLabels.Clear();
             var desktop = Screen.currentResolution;
-            foreach (var mode in Screen.resolutions)
+            var configured = GameConfig.Instance.SettingsResolutions;
+            if (configured != null)
             {
-                var size = new Vector2Int(mode.width, mode.height);
-                if (!fullscreen && (size.x >= desktop.width || size.y >= desktop.height)) continue;
-                if (!Resolutions.Contains(size)) Resolutions.Add(size);
+                foreach (var size in configured)
+                {
+                    if (size.x <= 0 || size.y <= 0 || size.x > desktop.width || size.y > desktop.height) continue;
+                    if (!Resolutions.Contains(size)) Resolutions.Add(size);
+                }
             }
-            if (Resolutions.Count == 0) Resolutions.Add(new Vector2Int(Screen.width, Screen.height));
+            if (Resolutions.Count == 0) Resolutions.Add(configured != null && configured.Length > 0 ? configured[0] : new Vector2Int(1280, 720));
             Resolutions.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
             foreach (var size in Resolutions) ResolutionLabels.Add($"{size.x} x {size.y}");
+        }
+
+        // Fullscreen uses the configured mode; windowed is always a normal window with a title bar, even at the desktop size.
+        private static FullScreenMode ModeFor(Vector2Int size, bool fullscreen)
+        {
+            if (!fullscreen) _moveWindowFrames = MoveWindowDelayFrames; // the new size lands a frame later; then keep the title bar on-screen
+            return fullscreen ? GameConfig.Instance.SettingsFullscreenMode : FullScreenMode.Windowed;
+        }
+
+        // 2026-11-29: frames left before a resized window is moved so its title bar is on-screen (0 = nothing pending).
+        private const int MoveWindowDelayFrames = 2;
+        private static int _moveWindowFrames;
+        private static float _nextAspectCheck;
+
+        private void Update()
+        {
+            if (_moveWindowFrames > 0 && --_moveWindowFrames == 0) KeepWindowOnScreen();
+            if (Time.unscaledTime >= _nextAspectCheck)
+            {
+                _nextAspectCheck = Time.unscaledTime + 0.25f;
+                KeepWindowSixteenByNine();
+            }
+        }
+
+        // A window as tall or wide as the desktop goes to its top-left corner, so the title bar is visible.
+        private static void KeepWindowOnScreen()
+        {
+            if (Screen.fullScreenMode != FullScreenMode.Windowed) return;
+            var desktop = Screen.currentResolution;
+            if (Screen.width < desktop.width && Screen.height < desktop.height) return;
+            Screen.MoveMainWindowTo(Screen.mainWindowDisplayInfo, Vector2Int.zero);
+        }
+
+        // A window dragged to another shape is put back to 16:9 at its new height, so the layout never shifts. A maximized
+        // window (the title bar's maximize button: as wide as the desktop, not 16:9) cannot be reshaped, so it is taken as
+        // a request for fullscreen: the largest listed size, in the configured fullscreen mode, saved like Apply.
+        private static void KeepWindowSixteenByNine()
+        {
+            if (Screen.fullScreenMode != FullScreenMode.Windowed || Screen.height <= 0) return;
+            int width = Mathf.RoundToInt(Screen.height * 16f / 9f);
+            if (Mathf.Abs(Screen.width - width) <= 2) return;
+            if (Screen.width >= Screen.currentResolution.width - 2)
+            {
+                ListResolutions(true);
+                var size = Resolutions[Resolutions.Count - 1];
+                Screen.SetResolution(size.x, size.y, GameConfig.Instance.SettingsFullscreenMode);
+                _pendingFullscreen = true;
+                _pendingResolution = Resolutions.Count - 1;
+                PlayerPrefs.SetInt(FullscreenKey, 1);
+                PlayerPrefs.SetInt(WidthKey, size.x);
+                PlayerPrefs.SetInt(HeightKey, size.y);
+                PlayerPrefs.Save();
+                return;
+            }
+            Screen.SetResolution(width, Screen.height, FullScreenMode.Windowed);
         }
 
         // Index of the listed resolution closest to width x height (exact when it is listed).

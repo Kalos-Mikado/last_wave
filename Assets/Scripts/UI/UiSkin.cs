@@ -65,7 +65,7 @@ namespace LastWave.UI
         private static GUIStyle _button, _panel, _text, _field;
 
         /// <summary>Screen pixels per reference pixel: the screen height over <see cref="GameConfig.UiReferenceHeight"/>.</summary>
-        public static float Scale => Screen.height / GameConfig.Instance.UiReferenceHeight;
+        public static float Scale => Screen.height / GameConfig.Instance.UiReferenceHeight * GameConfig.Instance.UiSizeMultiplier;
 
         /// <summary>A rectangle in reference pixels (from the top-left), in screen pixels.</summary>
         /// <param name="reference">Position and size in reference pixels.</param>

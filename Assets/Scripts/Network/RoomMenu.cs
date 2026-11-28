@@ -66,8 +66,7 @@ namespace LastWave.Network
         private string _lobbyMatchFormat;
 
         // Story 023: character-card pictures (first idle frame of each body sheet) and taken-by labels, built once, not per frame.
-        private Texture2D[] _pictureTexture;
-        private Rect[] _pictureUv;
+        private int _viewIndex = -1;         // 2026-11-29: the character the carousel shows (-1 = not set yet: my pick or the first)
         private string[] _takenLabels;
         private string _takenFormat;
         private string[] _readyLabels;
@@ -147,14 +146,17 @@ namespace LastWave.Network
             }
 
             // Story 016: the menu picture and logo only while not in a room; once in one the scene shows as before.
-            if (_room.State != RoomState.InRoom && Event.current.type == EventType.Repaint)
+            if (_room.State != RoomState.InRoom && !_samplePicks) _viewIndex = -1; // the next room starts on my pick again
+            // 2026-11-29: the lobby (in a room, Menu scene) has its own picture, or the menu picture darkened, instead of an empty scene.
+            if ((_room.State == RoomState.InRoom || _samplePicks) && Event.current.type == EventType.Repaint)
             {
-                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), config.MenuBackgroundTexture, ScaleMode.ScaleAndCrop);
-                GUI.DrawTexture(UiSkin.ToScreen(config.MenuLogoRect), UiSkin.Trimmed(config.MenuLogoTexture), ScaleMode.ScaleToFit);
+                var previousColor = GUI.color;
+                GUI.color = config.LobbyBackgroundTexture != null ? Color.white : config.LobbyBackgroundTint;
+                DrawMenuBackground(config.LobbyBackgroundTexture != null ? config.LobbyBackgroundTexture : config.MenuBackgroundTexture);
+                GUI.color = previousColor;
             }
-
-            // Story 022: the Setting screen covers the menu; its Back returns to the page underneath (the Main Menu).
-            if (SettingsPanel.IsOpen) return;
+            bool showLogo = _room.State != RoomState.InRoom;
+            if (showLogo && Event.current.type == EventType.Repaint) DrawMenuBackground(config.MenuBackgroundTexture);
 
             float scale = UiSkin.Scale;
             var padding = config.MenuPanelPadding * scale;
@@ -162,14 +164,29 @@ namespace LastWave.Network
             bool inMenu = _room.State == RoomState.Menu;
             float panelWidth = (inMenu && _page == Page.HowToPlay ? config.HowToPlayPanelWidth
                 : inMenu && _page == Page.FreePlay ? config.FreePlayPanelWidth
-                : inMenu && _page == Page.Room ? config.PublicListPanelWidth : config.MenuPanelWidth) * scale;
+                : inMenu && _page == Page.Room ? config.PublicListPanelWidth
+                : _room.State == RoomState.InRoom ? config.LobbyPanelWidth : config.MenuPanelWidth) * scale;
             _width = panelWidth - 2f * padding.x;
 
             _measuring = true;
             _cursor = 0f;
             DrawRows(config);
+            float panelHeight = _cursor + 2f * padding.y;
 
-            var panel = new Rect(origin.x, origin.y, panelWidth, _cursor + 2f * padding.y);
+            // 2026-11-29: the logo and the panel (or the lobby panel alone) are one block centred vertically on the left.
+            var logo = UiSkin.ToScreen(config.MenuLogoRect);
+            float logoBlock = showLogo ? logo.height + config.MenuLogoGap * scale : 0f;
+            float top = config.MenuCenterVertically
+                ? Mathf.Max(config.MenuEdgeMargin * scale, (Screen.height - logoBlock - panelHeight) * 0.5f)
+                : origin.y - logoBlock;
+            logo.y = top;
+            if (showLogo && Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(logo, UiSkin.Trimmed(config.MenuLogoTexture), ScaleMode.ScaleToFit);
+
+            // Story 022: the Setting screen covers the menu; its Back returns to the page underneath (the Main Menu).
+            if (SettingsPanel.IsOpen) return;
+
+            var panel = new Rect(origin.x, top + logoBlock, panelWidth, panelHeight);
             UiSkin.Panel(panel);
 
             _measuring = false;
@@ -205,7 +222,6 @@ namespace LastWave.Network
                     var lobbySelection = CharacterSelection.Instance;
                     if (lobbySelection != null && NetworkManager.Singleton != null && lobbySelection.WasTaken(NetworkManager.Singleton.LocalClientId))
                         Label(config, config.CharacterTakenAwayText, config.MenuMessageColor);
-                    Label(config, "WASD to walk.", config.UiTextColor);
                     // Only the Menu scene reaches here in a room (the Game scene draws the strip above).
                     var selection = CharacterSelection.Instance;
                     bool confirmed = false;
@@ -214,7 +230,8 @@ namespace LastWave.Network
                         // Story 023 AC 5/6: confirm (Ready for a client, Confirm character for the host; one flag), greyed
                         // until a pick; once confirmed the same button cancels it.
                         ulong me = NetworkManager.Singleton != null ? NetworkManager.Singleton.LocalClientId : 0UL;
-                        bool picked = selection.IndexFor(me) >= 0;
+                        int pick = selection.IndexFor(me);
+                        bool picked = pick >= 0 && (_viewIndex < 0 || pick == _viewIndex); // the carousel shows my pick (not one someone else confirmed)
                         confirmed = selection.IsReady(me);
                         string text = _room.IsHost
                             ? (confirmed ? config.LobbyCancelConfirmButtonText : config.LobbyConfirmButtonText)
@@ -243,101 +260,172 @@ namespace LastWave.Network
         }
 
         /// <summary>
-        /// Story 023: draws the character cards (also used by the capture flag with sample picks). The frame is the upgrade
-        /// card frame: gold = my selection, blue = anything else. Selections are shared, so a card lists everyone who has
-        /// it selected; a confirmed (locked) card is dimmed with "Player N - Ready" and cannot be clicked, nor can any other
-        /// card while I am confirmed. A click on an open card asks the server (<see cref="CharacterSelection.RequestChoose"/>); the server decides. Sizes and
-        /// positions come from <see cref="GameConfig"/>.
+        /// 2026-11-29: the character carousel beside the lobby panel (also used by the capture flag with sample picks). One
+        /// character at a time, large, playing its idle animation with its rifle (the same body and arm pictures as in the game),
+        /// with its name, role, role description and status under it, big arrows on both sides (also the Left/Right arrow keys
+        /// and A/D) and one dot per character. Moving to a character that nobody has confirmed selects it at once
+        /// (<see cref="CharacterSelection.RequestChoose"/>; the server decides); a character confirmed by someone else is shown
+        /// dimmed and cannot be confirmed. A confirmed player cannot move. Sizes and positions come from <see cref="GameConfig"/>.
         /// </summary>
         private void DrawCharacterSelect(GameConfig config, CharacterSelection selection)
         {
             var characters = config.Characters;
             if ((selection == null && !_samplePicks) || characters == null || characters.Length == 0) return;
-            EnsurePictures(config);
-
+            int count = characters.Length;
             float s = UiSkin.Scale;
-            Vector2 origin = config.CharacterSelectPosition * s;
-            Vector2 size = config.CharacterSelectCardSize * s;
-            float gap = config.CharacterSelectCardGap * s;
-            float titleHeight = config.CharacterSelectTitleHeight * s;
-            float totalWidth = characters.Length * size.x + (characters.Length - 1) * gap;
-            bool repaint = Event.current.type == EventType.Repaint;
             ulong me = NetworkManager.Singleton != null ? NetworkManager.Singleton.LocalClientId : 0UL;
-            bool meReady = selection != null && selection.IsReady(me); // AC 6: a confirmed player cannot change character
             if (selection == null) me = 0UL;
+            int myIndex = selection != null ? selection.IndexFor(me) : 0;
+            bool meReady = selection != null && selection.IsReady(me);
+            if (_viewIndex < 0 || _viewIndex >= count) _viewIndex = myIndex >= 0 && myIndex < count ? myIndex : 0;
+            if (meReady && myIndex >= 0) _viewIndex = myIndex; // confirmed: the carousel stays on my character
             RebuildCardStatus(config, selection, me);
 
-            UiSkin.Label(new Rect(origin.x, origin.y, totalWidth, titleHeight), config.CharacterSelectTitleText,
-                config.CharacterSelectTitleFontSize, TextAnchor.MiddleLeft, config.UiTextColor, FontStyle.Bold);
+            Vector2 centre = config.CarouselCentre * s;
+            float height = config.CarouselCharacterHeight * s;
+            bool repaint = Event.current.type == EventType.Repaint;
 
-            for (int i = 0; i < characters.Length; i++)
+            // The title on a panel plate the width of the info panel, like the room panel on the left.
+            float plateWidth = config.CarouselTextWidth * s;
+            Vector2 platePad = config.CarouselPanelPadding * s;
+            float titleH = config.CharacterSelectTitleFontSize * 1.6f * s;
+            UiSkin.Panel(new Rect(centre.x - plateWidth * 0.5f, config.CarouselTitleY * s - platePad.y, plateWidth, titleH + 2f * platePad.y));
+            UiSkin.Label(new Rect(centre.x - plateWidth * 0.5f + platePad.x, config.CarouselTitleY * s, plateWidth - 2f * platePad.x, titleH),
+                config.CharacterSelectTitleText, config.CharacterSelectTitleFontSize, TextAnchor.MiddleCenter, config.UiTextColor, FontStyle.Bold);
+
+            ulong lockOwner = 1UL;
+            bool locked = selection != null ? selection.TryGetLockedOwner(_viewIndex, out lockOwner) : _viewIndex == 1;
+            bool lockedByOther = locked && lockOwner != me;
+            if (repaint) DrawShowcase(config, characters[_viewIndex], centre, height, lockedByOther);
+
+            // Arrows on both sides of the character, and the keyboard.
+            int step = 0;
+            float arrow = config.CarouselArrowSize * s, offset = config.CarouselArrowOffset * s;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && !meReady && count > 1;
+            if (Arrow(config, new Rect(centre.x - offset - arrow * 0.5f, centre.y - arrow * 0.5f, arrow, arrow), config.UiArrowLeftTexture, "<")) step = -1;
+            if (Arrow(config, new Rect(centre.x + offset - arrow * 0.5f, centre.y - arrow * 0.5f, arrow, arrow), config.UiArrowRightTexture, ">")) step = 1;
+            GUI.enabled = wasEnabled;
+            var e = Event.current;
+            if (e.type == EventType.KeyDown && !meReady && count > 1 && GUIUtility.keyboardControl == 0)
             {
-                var rect = new Rect(origin.x + i * (size.x + gap), origin.y + titleHeight, size.x, size.y);
-                // Sample (capture flag): card 0 selected by me and client 2, card 1 confirmed by client 1.
-                bool mine = selection != null ? selection.IndexFor(me) == i : i == 0;
-                ulong lockOwner = 1UL;
-                bool locked = selection != null ? selection.TryGetLockedOwner(i, out lockOwner) : i == 1;
-                bool othersHold = selection != null ? HeldByOthers(selection, i, me) : i < 2;
-                bool clickable = !mine && !locked && !meReady;
-                if (repaint) DrawCharacterCard(rect, i, characters[i], mine, locked && lockOwner != me, locked, othersHold, config);
-                var role = config.RoleFor(i); // story 038: role name and short description under the card, texts from config
-                if (repaint && role != null)
-                {
-                    float roleY = rect.yMax + config.CharacterRoleGap * s;
-                    float nameH = config.CharacterRoleNameFontSize * 1.5f * s;
-                    UiSkin.Label(new Rect(rect.x, roleY, rect.width, nameH), role.RoleName,
-                        config.CharacterRoleNameFontSize, TextAnchor.MiddleCenter, config.CharacterRoleNameColor, FontStyle.Bold);
-                    UiSkin.Label(new Rect(rect.x, roleY + nameH, rect.width, Mathf.Max(0f, config.CharacterRoleHeight * s - nameH)), role.Description,
-                        config.CharacterRoleDescriptionFontSize, TextAnchor.UpperCenter, config.UiTextColor);
-                }
-                // Invisible button on top receives the click; the server decides (and enforces the same rules).
-                if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && clickable && selection != null) selection.RequestChoose(i);
+                if (e.keyCode == KeyCode.LeftArrow || e.keyCode == KeyCode.A) { step = -1; e.Use(); }
+                else if (e.keyCode == KeyCode.RightArrow || e.keyCode == KeyCode.D) { step = 1; e.Use(); }
             }
-        }
-
-        private void DrawCharacterCard(Rect card, int index, CharacterDefinition character, bool mine, bool dim, bool locked, bool othersHold, GameConfig config)
-        {
-            var window = Fraction(card, config.UpgradeIconWindow);
-            var previous = GUI.color;
-            GUI.color = config.UpgradeIconBackColor;
-            GUI.DrawTexture(window, Texture2D.whiteTexture);
-            GUI.color = previous;
-
-            if (_pictureTexture[index] != null)
+            if (step != 0)
             {
-                float padX = window.width * config.UpgradeIconPadding, padY = window.height * config.UpgradeIconPadding;
-                float side = Mathf.Min(window.width - 2f * padX, window.height - 2f * padY);
-                var picture = new Rect(window.center.x - side * 0.5f, window.center.y - side * 0.5f, side, side);
-                GUI.DrawTextureWithTexCoords(picture, _pictureTexture[index], _pictureUv[index]);
+                _viewIndex = (_viewIndex + step + count) % count;
+                if (selection != null && !selection.IsLocked(_viewIndex)) selection.RequestChoose(_viewIndex);
             }
 
-            var frame = mine
-                ? UiSkin.TrimmedWith(config.UpgradeFrameHoverTexture, config.UpgradeFrameTexture)
-                : UiSkin.TrimmedWith(config.UpgradeFrameTexture, config.UpgradeFrameHoverTexture);
-            GUI.DrawTexture(card, frame, ScaleMode.StretchToFill);
-
-            if (dim)
-            {
-                previous = GUI.color;
-                GUI.color = config.CharacterTakenDimColor;
-                GUI.DrawTexture(card, Texture2D.whiteTexture);
-                GUI.color = previous;
-            }
-
-            var panel = Fraction(card, config.UpgradeTextPanel);
-            float nameHeight = panel.height * config.UpgradeNameShare;
-            UiSkin.Label(new Rect(panel.x, panel.y, panel.width, nameHeight), character.DisplayName,
+            if (!repaint) return;
+            // Name, role, role description, status, then the dots, all inside one panel under the character.
+            var role = config.RoleFor(_viewIndex);
+            float nameH = config.CharacterSelectNameFontSize * 1.4f * s;
+            float roleH = role != null ? config.CharacterRoleNameFontSize * 1.4f * s : 0f;
+            float descH = role != null ? config.CharacterRoleDescriptionFontSize * 2.8f * s : 0f;
+            float statusH = config.CharacterSelectStatusFontSize * 1.5f * s;
+            float dotSize = config.CarouselDotSize * s;
+            float innerH = nameH + roleH + descH + statusH + config.CarouselTextGap * s + dotSize;
+            var info = new Rect(centre.x - plateWidth * 0.5f, centre.y + height * 0.5f + config.CarouselTextGap * s, plateWidth, innerH + 2f * platePad.y);
+            UiSkin.Panel(info);
+            float width = plateWidth - 2f * platePad.x;
+            float textX = info.x + platePad.x;
+            float y = info.y + platePad.y;
+            UiSkin.Label(new Rect(textX, y, width, nameH), characters[_viewIndex].DisplayName,
                 config.CharacterSelectNameFontSize, TextAnchor.MiddleCenter, config.UpgradeNameColor, FontStyle.Bold);
-            Color statusColor = locked ? config.CharacterReadyColor
-                : othersHold && !mine ? config.UiTextColor
-                : config.UpgradeValueColor;
-            UiSkin.Label(new Rect(panel.x, panel.y + nameHeight, panel.width, panel.height - nameHeight), _cardStatus[index],
-                config.CharacterSelectStatusFontSize, TextAnchor.UpperCenter, statusColor);
+            y += nameH;
+            if (role != null)
+            {
+                UiSkin.Label(new Rect(textX, y, width, roleH), role.RoleName,
+                    config.CharacterRoleNameFontSize, TextAnchor.MiddleCenter, config.CharacterRoleNameColor, FontStyle.Bold);
+                y += roleH;
+                UiSkin.Label(new Rect(textX, y, width, descH), role.Description,
+                    config.CharacterRoleDescriptionFontSize, TextAnchor.UpperCenter, config.UiTextColor);
+                y += descH;
+            }
+            bool mine = _viewIndex == myIndex;
+            bool othersHold = selection != null ? HeldByOthers(selection, _viewIndex, me) : _viewIndex < 2;
+            Color statusColor = locked ? config.CharacterReadyColor : othersHold && !mine ? config.UiTextColor : config.UpgradeValueColor;
+            UiSkin.Label(new Rect(textX, y, width, statusH), _cardStatus[_viewIndex],
+                config.CharacterSelectStatusFontSize, TextAnchor.MiddleCenter, statusColor, FontStyle.Bold);
+            y += statusH + config.CarouselTextGap * s;
+
+            float dot = config.CarouselDotSize * s, dotGap = config.CarouselDotGap * s;
+            float dotsX = centre.x - (count * dot + (count - 1) * dotGap) * 0.5f;
+            var previous = GUI.color;
+            for (int i = 0; i < count; i++)
+            {
+                bool lockedDot = selection != null ? selection.TryGetLockedOwner(i, out ulong owner) && owner != me : i == 1;
+                GUI.color = i == _viewIndex ? config.CarouselDotActiveColor : lockedDot ? config.CharacterTakenDimColor : config.CarouselDotColor;
+                GUI.DrawTexture(new Rect(dotsX + i * (dot + dotGap), y, dot, dot), Texture2D.whiteTexture);
+            }
+            GUI.color = previous;
         }
 
-        // A rectangle given as fractions of the card, in screen pixels.
-        private static Rect Fraction(Rect card, Rect f) =>
-            new Rect(card.x + f.x * card.width, card.y + f.y * card.height, f.width * card.width, f.height * card.height);
+        // The character as in the game, scaled up: idle frame of its body sheet, and the rifle arm at aim 0 placed at the
+        // body's shoulder pixel (PlayerShooting.ShoulderLocal's numbers, in sheet pixels). Dimmed when someone else confirmed it.
+        private static void DrawShowcase(GameConfig config, CharacterDefinition character, Vector2 centre, float height, bool dim)
+        {
+            if (character.BodySheet == null) return;
+            var sheet = SpriteSheet.Get(character.BodySheet, config.PlayerSheetCellPixels, config.PlayerSpritePixelsPerUnit);
+            int column = sheet.Columns > 0 ? (int)(Time.unscaledTime * config.PlayerIdleFps) % sheet.Columns : 0;
+            var frame = sheet.Frame(0, column);
+            var texture = frame.texture;
+            var r = frame.rect;
+            float k = height / Mathf.Max(1f, config.PlayerSheetCellPixels);
+            var cell = new Rect(centre.x - height * 0.5f, centre.y - height * 0.5f, height, height);
+            var previous = GUI.color;
+            // A soft shadow under the feet, so the character stands on the ground instead of floating.
+            Vector2 shadow = config.CarouselShadowSize * (height / Mathf.Max(1f, config.CarouselCharacterHeight));
+            float feetY = cell.yMax - config.CarouselShadowRaise * height;
+            GUI.color = config.CarouselShadowColor;
+            GUI.DrawTexture(new Rect(centre.x - shadow.x * 0.5f, feetY - shadow.y * 0.5f, shadow.x, shadow.y), ShadowTexture, ScaleMode.StretchToFill);
+            GUI.color = previous;
+            if (dim) GUI.color = config.CharacterTakenDimColor;
+            GUI.DrawTextureWithTexCoords(cell, texture, new Rect(r.x / texture.width, r.y / texture.height, r.width / texture.width, r.height / texture.height));
+
+            var arm = character.ArmTexture;
+            if (arm != null)
+            {
+                Vector2 shoulder = config.PlayerBodyShoulderPixel;
+                var rowOffsets = config.PlayerBodyShoulderRowOffsetPixels;
+                if (rowOffsets != null && rowOffsets.Length > 0) shoulder += rowOffsets[0];
+                float ka = k * config.PlayerSpritePixelsPerUnit / Mathf.Max(1f, config.PlayerArmPixelsPerUnit);
+                Vector2 at = cell.position + shoulder * k - config.PlayerArmShoulderPixel * ka;
+                GUI.DrawTexture(new Rect(at.x, at.y, arm.width * ka, arm.height * ka), arm, ScaleMode.StretchToFill);
+            }
+            GUI.color = previous;
+        }
+
+        // A white ellipse fading to transparent at its edge, made once; tinted with CarouselShadowColor.
+        private static Texture2D _shadowTexture;
+        private static Texture2D ShadowTexture
+        {
+            get
+            {
+                if (_shadowTexture != null) return _shadowTexture;
+                const int w = 128, h = 64;
+                _shadowTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "CarouselShadow" };
+                var pixels = new Color32[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        float dx = (x + 0.5f) / w * 2f - 1f, dy = (y + 0.5f) / h * 2f - 1f;
+                        float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                        pixels[y * w + x] = new Color32(255, 255, 255, (byte)(a * a * 255f));
+                    }
+                _shadowTexture.SetPixels32(pixels);
+                _shadowTexture.Apply();
+                return _shadowTexture;
+            }
+        }
+
+        // The resolution-style arrow button: its picture when set, else an art button reading the fallback text.
+        private static bool Arrow(GameConfig config, Rect rect, Texture2D picture, string fallback)
+        {
+            return picture != null ? UiSkin.ImageButton(rect, picture) : UiSkin.Button(rect, fallback, config.MenuButtonFontSize);
+        }
 
         private static bool HeldByOthers(CharacterSelection selection, int index, ulong me)
         {
@@ -433,31 +521,6 @@ namespace LastWave.Network
                 _readyHint = string.Format(_readyHintFormat, ready, total);
             }
             return _readyHint;
-        }
-
-        // The standing picture of each character: idle frame 0 of its body sheet, cut like PlayerAnimator does.
-        private void EnsurePictures(GameConfig config)
-        {
-            var characters = config.Characters;
-            if (_pictureTexture != null && _pictureTexture.Length == characters.Length)
-            {
-                bool alive = true;
-                for (int i = 0; i < _pictureTexture.Length; i++)
-                    if (characters[i].BodySheet != null && _pictureTexture[i] == null) alive = false;
-                if (alive) return;
-            }
-            _pictureTexture = new Texture2D[characters.Length];
-            _pictureUv = new Rect[characters.Length];
-            for (int i = 0; i < characters.Length; i++)
-            {
-                var sheetTexture = characters[i].BodySheet;
-                if (sheetTexture == null) continue;
-                var sprite = SpriteSheet.Get(sheetTexture, config.PlayerSheetCellPixels, config.PlayerSpritePixelsPerUnit).Frame(0, 0);
-                var r = sprite.textureRect;
-                _pictureTexture[i] = sprite.texture;
-                _pictureUv[i] = new Rect(r.x / sprite.texture.width, r.y / sprite.texture.height,
-                    r.width / sprite.texture.width, r.height / sprite.texture.height);
-            }
         }
 
         // Story 022: the page rows while not in a room.
@@ -810,6 +873,24 @@ namespace LastWave.Network
         {
             var rect = NextRow(config, config.MenuFieldHeight * UiSkin.Scale);
             return _measuring ? text : UiSkin.TextField(rect, text, JoinCodeMaxLength, config.MenuFieldFontSize);
+        }
+
+        // The menu picture shown whole: as tall as the screen, against its right edge. The gap on the left is filled with a
+        // mirror image of the picture's own left edge (the dark wall), so there is no seam. A screen narrower than the
+        // picture crops it instead (never stretched). A 16:9 picture fills a 16:9 screen exactly, with no gap.
+        private static void DrawMenuBackground(Texture2D texture)
+        {
+            if (texture == null) return;
+            float width = Screen.height * texture.width / (float)texture.height;
+            if (width >= Screen.width)
+            {
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), texture, ScaleMode.ScaleAndCrop);
+                return;
+            }
+            float gap = Screen.width - width;
+            float share = Mathf.Min(1f, gap / width); // the picture's left strip as wide as the gap, flipped
+            GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, gap, Screen.height), texture, new Rect(share, 0f, -share, 1f));
+            GUI.DrawTexture(new Rect(Screen.width - width, 0f, width, Screen.height), texture, ScaleMode.StretchToFill);
         }
 
         // The Game scene's room strip: room code and player count only, in a corner (story 016: top-right by default, so
