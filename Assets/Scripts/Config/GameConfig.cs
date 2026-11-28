@@ -2541,8 +2541,8 @@ namespace LastWave.Config
         /// <summary>One row per sound effect: file name, loudness, the shortest gap between two plays and a little random pitch.</summary>
         public SoundDefinition[] Sounds =
         {
-            new SoundDefinition { Id = LastWave.Audio.SoundId.UiClick, File = "ui-click", Volume = 0.6f, MinInterval = 0.03f, PitchJitter = 0f },
-            new SoundDefinition { Id = LastWave.Audio.SoundId.Shoot, File = "player-shoot", Volume = 0.35f, MinInterval = 0.04f, PitchJitter = 0.06f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.UiClick, File = "ui-click", Volume = 0.3f, MinInterval = 0.03f, PitchJitter = 0f },
+            new SoundDefinition { Id = LastWave.Audio.SoundId.Shoot, File = "player-shoot", Volume = 0.75f, MinInterval = 0.04f, PitchJitter = 0.06f },
             new SoundDefinition { Id = LastWave.Audio.SoundId.BulletHit, File = "bullet-hit", Volume = 0.3f, MinInterval = 0.03f, PitchJitter = 0.1f },
             new SoundDefinition { Id = LastWave.Audio.SoundId.EnemyAttack, File = "enemy-attack", Volume = 0.45f, MinInterval = 0.08f, PitchJitter = 0.1f },
             new SoundDefinition { Id = LastWave.Audio.SoundId.EnemyDeath, File = "enemy-death", Volume = 0.55f, MinInterval = 0.05f, PitchJitter = 0.1f },
@@ -2575,7 +2575,7 @@ namespace LastWave.Config
         public string MusicBossFile = "music-boss";
 
         /// <summary>Loudness of the music, 0 to 1, before the Music and Master sliders.</summary>
-        [Range(0f, 1f)] public float MusicLevel = 0.6f;
+        [Range(0f, 1f)] public float MusicLevel = 0.35f;
 
         /// <summary>Seconds a track takes to fade out (and the next to fade in) when the music changes.</summary>
         [Min(0f)] public float MusicFadeSeconds = 1.2f;

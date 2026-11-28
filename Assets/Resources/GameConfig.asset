@@ -1146,12 +1146,12 @@ MonoBehaviour:
   Sounds:
   - Id: 0
     File: ui-click
-    Volume: 0.6
+    Volume: 0.3
     MinInterval: 0.03
     PitchJitter: 0
   - Id: 1
     File: player-shoot
-    Volume: 0.35
+    Volume: 0.75
     MinInterval: 0.04
     PitchJitter: 0.06
   - Id: 2
@@ -1257,7 +1257,7 @@ MonoBehaviour:
   MusicMenuFile: music-menu
   MusicBattleFile: music-battle
   MusicBossFile: music-boss
-  MusicLevel: 0.6
+  MusicLevel: 0.35
   MusicFadeSeconds: 1.2
   SoundOffscreenFadeDistance: 10
   DownedArrowSize: 40
