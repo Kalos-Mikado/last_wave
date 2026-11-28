@@ -624,7 +624,7 @@ namespace LastWave.Network
                 GUI.DrawTexture(new Rect(boxRect.xMax - t, boxRect.y, t, box), Texture2D.whiteTexture);
                 if (value)
                 {
-                    GUI.color = config.FreePlaySelectedColor;
+                    GUI.color = config.UiTextColor; // filled with the text colour, like its border
                     GUI.DrawTexture(new Rect(boxRect.x + 2f * t, boxRect.y + 2f * t, box - 4f * t, box - 4f * t), Texture2D.whiteTexture);
                 }
                 GUI.color = previous;
@@ -766,23 +766,11 @@ namespace LastWave.Network
             }
         }
 
-        // One button of a row of choices: outlined when chosen.
+        // One button of a row of choices: the chosen one is lit (the hover picture), the selection look used across the game.
         private bool ChoiceButton(GameConfig config, Rect rect, string text, bool selected)
         {
             if (_measuring) return false;
-            var previousColor = GUI.color;
-            bool clicked = UiSkin.Button(rect, text, config.FreePlayChoiceFontSize);
-            if (selected && Event.current.type == EventType.Repaint)
-            {
-                float t = config.FreePlaySelectedThickness * UiSkin.Scale;
-                GUI.color = config.FreePlaySelectedColor;
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, t), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - t, rect.width, t), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, t, rect.height), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(rect.xMax - t, rect.y, t, rect.height), Texture2D.whiteTexture);
-                GUI.color = previousColor;
-            }
-            return clicked;
+            return UiSkin.Button(rect, text, config.FreePlayChoiceFontSize, selected);
         }
 
         // Story 027: the lobby's "Difficulty" text from the synced MatchSetup (same on every machine), cached per choice.

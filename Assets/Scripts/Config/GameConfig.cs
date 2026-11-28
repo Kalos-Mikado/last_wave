@@ -1981,11 +1981,7 @@ namespace LastWave.Config
         /// <summary>Story 027: font size of the difficulty buttons, in reference pixels.</summary>
         [Min(8)] public int FreePlayChoiceFontSize = 24;
 
-        /// <summary>Story 027: colour of the outline drawn round the chosen difficulty.</summary>
-        public Color FreePlaySelectedColor = new Color(1f, 0.82f, 0.25f, 1f);
 
-        /// <summary>Story 027: thickness of that outline, in reference pixels.</summary>
-        [Min(1f)] public float FreePlaySelectedThickness = 5f;
 
         /// <summary>Story 027: gap between two buttons in a row of choices, in reference pixels.</summary>
         [Min(0f)] public float FreePlayChoiceGap = 14f;

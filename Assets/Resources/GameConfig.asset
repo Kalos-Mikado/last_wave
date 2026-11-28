@@ -973,8 +973,6 @@ MonoBehaviour:
   FreePlayPanelWidth: 640
   FreePlayDifficultyTitleText: Choose a difficulty
   FreePlayChoiceFontSize: 24
-  FreePlaySelectedColor: {r: 1, g: 0.82, b: 0.25, a: 1}
-  FreePlaySelectedThickness: 5
   FreePlayChoiceGap: 14
   FreePlayCreateRoomText: Create room
   FreePlayJoinRoomText: Join room

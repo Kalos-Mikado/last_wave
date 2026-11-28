@@ -62,7 +62,7 @@ namespace LastWave.UI
         private static readonly int IconCount = System.Enum.GetValues(typeof(HudIcon)).Length;
         private static readonly int UpgradeIconCount = System.Enum.GetValues(typeof(UpgradeKind)).Length;
         private static Texture2D[] _icons, _upgradeIcons;
-        private static GUIStyle _button, _panel, _text, _field;
+        private static GUIStyle _button, _buttonSelected, _panel, _text, _field;
 
         /// <summary>Screen pixels per reference pixel: the screen height over <see cref="GameConfig.UiReferenceHeight"/>.</summary>
         public static float Scale => Screen.height / GameConfig.Instance.UiReferenceHeight * GameConfig.Instance.UiSizeMultiplier;
@@ -117,13 +117,20 @@ namespace LastWave.UI
         /// <param name="rect">Button area in screen pixels.</param>
         /// <param name="text">Text on the button.</param>
         /// <param name="referenceFontSize">Font size in reference pixels (scaled with the screen).</param>
-        public static bool Button(Rect rect, string text, int referenceFontSize)
+        public static bool Button(Rect rect, string text, int referenceFontSize) => Button(rect, text, referenceFontSize, false);
+
+        /// <summary>An art button that can show as chosen (a row of choices): chosen = the hover picture, lit, all the time.</summary>
+        /// <param name="rect">Button area in screen pixels.</param>
+        /// <param name="text">Centred label.</param>
+        /// <param name="referenceFontSize">Font size in reference pixels.</param>
+        /// <param name="selected">True for the chosen option.</param>
+        public static bool Button(Rect rect, string text, int referenceFontSize, bool selected)
         {
             EnsureStyles();
             float art = Scale * GameConfig.Instance.UiButtonArtScale;
             var saved = GUI.matrix;
             GUIUtility.ScaleAroundPivot(new Vector2(art, art), rect.position);
-            bool clicked = GUI.Button(new Rect(rect.position, rect.size / art), GUIContent.none, _button);
+            bool clicked = GUI.Button(new Rect(rect.position, rect.size / art), GUIContent.none, selected ? _buttonSelected : _button);
             GUI.matrix = saved;
             Label(rect, text, referenceFontSize, TextAnchor.MiddleCenter, GameConfig.Instance.UiTextColor, FontStyle.Bold);
             return clicked;
@@ -402,12 +409,20 @@ namespace LastWave.UI
                     hover = { background = states[1] },
                     active = { background = states[2] },
                 };
+                // 2026-11-29: a chosen option shows the hover picture (blue glow) all the time, the one selection look in the game.
+                _buttonSelected = new GUIStyle(GUIStyle.none)
+                {
+                    normal = { background = states[1] },
+                    hover = { background = states[1] },
+                    active = { background = states[2] },
+                };
                 _panel = new GUIStyle(GUIStyle.none) { normal = { background = TrimTogether(config.UiPanelTexture)[0] } };
                 _text = new GUIStyle(GUI.skin.label) { wordWrap = true, padding = new RectOffset(), margin = new RectOffset() };
                 _field = new GUIStyle(GUI.skin.textField) { alignment = TextAnchor.MiddleLeft };
                 _field.normal.textColor = _field.hover.textColor = _field.focused.textColor = config.UiTextColor;
             }
             _button.border = ToOffset(config.UiButtonBorder);
+            _buttonSelected.border = _button.border;
             _panel.border = ToOffset(config.UiPanelBorder);
         }
 
