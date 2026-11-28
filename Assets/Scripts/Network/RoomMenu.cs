@@ -552,6 +552,8 @@ namespace LastWave.Network
                     Label(config, config.HowToPlayTitleText, config.UiTextColor, config.HowToPlayTitleFontSize, TextAnchor.MiddleCenter, FontStyle.Bold);
                     foreach (var line in HowToPlayLines(config))
                         Label(config, line, config.UiTextColor, config.HowToPlayFontSize, TextAnchor.MiddleLeft, FontStyle.Normal);
+                    if (!string.IsNullOrEmpty(config.HowToPlayCreditText)) // 2026-11-29: credit the sound tool (ElevenLabs free plan terms)
+                        Label(config, config.HowToPlayCreditText, config.HowToPlayCreditColor, config.HowToPlayCreditFontSize, TextAnchor.MiddleCenter, FontStyle.Normal);
                     if (Button(config, config.MenuBackText)) _page = Page.Main;
                     break;
             }

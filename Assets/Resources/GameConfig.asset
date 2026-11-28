@@ -1025,6 +1025,9 @@ MonoBehaviour:
   - 'Goal: survive all {0} levels and defeat the final boss'
   HowToPlayTitleFontSize: 38
   HowToPlayFontSize: 28
+  HowToPlayCreditText: Sound effects and music made with ElevenLabs (elevenlabs.io)
+  HowToPlayCreditFontSize: 20
+  HowToPlayCreditColor: {r: 0.75, g: 0.75, b: 0.78, a: 1}
   UiButtonArtScale: 0.3
   UiPanelArtScale: 0.35
   UiButtonBorder: {x: 80, y: 80, z: 70, w: 70}

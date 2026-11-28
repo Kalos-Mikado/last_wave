@@ -2132,6 +2132,15 @@ namespace LastWave.Config
         /// <summary>Story 022: font size of the How to Play lines, in reference pixels.</summary>
         [Min(8)] public int HowToPlayFontSize = 28;
 
+        /// <summary>2026-11-29: credit line under the How to Play text (the sounds were made with ElevenLabs' free plan, which asks for credit). Empty = none.</summary>
+        public string HowToPlayCreditText = "Sound effects and music made with ElevenLabs (elevenlabs.io)";
+
+        /// <summary>2026-11-29: font size of the credit line, reference pixels.</summary>
+        [Min(8)] public int HowToPlayCreditFontSize = 20;
+
+        /// <summary>2026-11-29: colour of the credit line (dimmer than the help text).</summary>
+        public Color HowToPlayCreditColor = new Color(0.75f, 0.75f, 0.78f, 1f);
+
         /// <summary>
         /// Reference pixels per pixel of the trimmed button picture. Sets how big the 9-slice corners are drawn: the
         /// trimmed button is about 1230 x 300 px, so 0.3 draws it about 370 x 90 at its natural size.
