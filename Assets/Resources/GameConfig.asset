@@ -23,7 +23,7 @@ MonoBehaviour:
   MaxPlayerHealth: 100
   HealthRegenDelaySeconds: 4
   HealthRegenPerSecond: 5
-  FullHealOnWaveCleared: 1
+  FullHealOnWaveCleared: 0
   FireInterval: 0.25
   FireIntervalTolerance: 0.5
   BulletSpeed: 14
@@ -315,11 +315,11 @@ MonoBehaviour:
   CharacterRoleNameFontSize: 30
   CharacterRoleDescriptionFontSize: 22
   CharacterRoleNameColor: {r: 1, g: 0.85, b: 0.4, a: 1}
-  CarouselCentre: {x: 1430, y: 600}
-  CarouselCharacterHeight: 520
+  CarouselCentre: {x: 1430, y: 540}
+  CarouselCharacterHeight: 480
   CarouselArrowSize: 100
   CarouselArrowOffset: 400
-  CarouselTitleY: 230
+  CarouselTitleY: 170
   CarouselTextWidth: 600
   CarouselPanelPadding: {x: 40, y: 34}
   CarouselTextGap: 8
@@ -330,6 +330,14 @@ MonoBehaviour:
   CarouselShadowSize: {x: 300, y: 56}
   CarouselShadowRaise: 0.06
   CarouselShadowColor: {r: 0, g: 0, b: 0, a: 0.55}
+  CarouselStatLabels:
+  - Health
+  - Damage
+  - Repair
+  - Revive
+  CarouselStatMax: 2
+  CarouselStatRowAndBar: {x: 30, y: 14}
+  CarouselStatFontSize: 20
   LobbyBackgroundTexture: {fileID: 2800000, guid: 5b6c023cea3e5334f84101453cd2467c, type: 3}
   LobbyBackgroundTint: {r: 0.45, g: 0.45, b: 0.5, a: 1}
   CharacterSelectTitleFontSize: 36

@@ -66,6 +66,7 @@ namespace LastWave.Network
         private string _lobbyMatchFormat;
 
         // Story 023: character-card pictures (first idle frame of each body sheet) and taken-by labels, built once, not per frame.
+        private int _requestedIndex = -1;    // 2026-11-29: the character last asked for (one request per shown character)
         private int _viewIndex = -1;         // 2026-11-29: the character the carousel shows (-1 = not set yet: my pick or the first)
         private string[] _takenLabels;
         private string _takenFormat;
@@ -146,7 +147,7 @@ namespace LastWave.Network
             }
 
             // Story 016: the menu picture and logo only while not in a room; once in one the scene shows as before.
-            if (_room.State != RoomState.InRoom && !_samplePicks) _viewIndex = -1; // the next room starts on my pick again
+            if (_room.State != RoomState.InRoom && !_samplePicks) { _viewIndex = -1; _requestedIndex = -1; } // the next room starts on my pick again
             // 2026-11-29: the lobby (in a room, Menu scene) has its own picture, or the menu picture darkened, instead of an empty scene.
             if ((_room.State == RoomState.InRoom || _samplePicks) && Event.current.type == EventType.Repaint)
             {
@@ -279,6 +280,12 @@ namespace LastWave.Network
             bool meReady = selection != null && selection.IsReady(me);
             if (_viewIndex < 0 || _viewIndex >= count) _viewIndex = myIndex >= 0 && myIndex < count ? myIndex : 0;
             if (meReady && myIndex >= 0) _viewIndex = myIndex; // confirmed: the carousel stays on my character
+            // The shown character is my pick: ask once per shown character (also on entering the room, so Confirm works at once).
+            if (selection != null && !meReady && myIndex != _viewIndex && _requestedIndex != _viewIndex && !selection.IsLocked(_viewIndex))
+            {
+                _requestedIndex = _viewIndex;
+                selection.RequestChoose(_viewIndex);
+            }
             RebuildCardStatus(config, selection, me);
 
             Vector2 centre = config.CarouselCentre * s;
@@ -315,7 +322,7 @@ namespace LastWave.Network
             if (step != 0)
             {
                 _viewIndex = (_viewIndex + step + count) % count;
-                if (selection != null && !selection.IsLocked(_viewIndex)) selection.RequestChoose(_viewIndex);
+                _requestedIndex = -1; // the next frame asks for the newly shown character
             }
 
             if (!repaint) return;
@@ -326,7 +333,10 @@ namespace LastWave.Network
             float descH = role != null ? config.CharacterRoleDescriptionFontSize * 2.8f * s : 0f;
             float statusH = config.CharacterSelectStatusFontSize * 1.5f * s;
             float dotSize = config.CarouselDotSize * s;
-            float innerH = nameH + roleH + descH + statusH + config.CarouselTextGap * s + dotSize;
+            int statCount = config.CarouselStatLabels != null ? Mathf.Min(4, config.CarouselStatLabels.Length) : 0;
+            float statRowH = config.CarouselStatRowAndBar.x * s;
+            float statsH = statCount * statRowH + (statCount > 0 ? config.CarouselTextGap * s : 0f);
+            float innerH = nameH + roleH + descH + statsH + statusH + config.CarouselTextGap * s + dotSize;
             var info = new Rect(centre.x - plateWidth * 0.5f, centre.y + height * 0.5f + config.CarouselTextGap * s, plateWidth, innerH + 2f * platePad.y);
             UiSkin.Panel(info);
             float width = plateWidth - 2f * platePad.x;
@@ -343,6 +353,11 @@ namespace LastWave.Network
                 UiSkin.Label(new Rect(textX, y, width, descH), role.Description,
                     config.CharacterRoleDescriptionFontSize, TextAnchor.UpperCenter, config.UiTextColor);
                 y += descH;
+            }
+            if (statCount > 0)
+            {
+                DrawStats(config, role, new Rect(textX, y, width, statCount * statRowH), statCount, s);
+                y += statsH;
             }
             bool mine = _viewIndex == myIndex;
             bool othersHold = selection != null ? HeldByOthers(selection, _viewIndex, me) : _viewIndex < 2;
@@ -361,6 +376,38 @@ namespace LastWave.Network
                 GUI.DrawTexture(new Rect(dotsX + i * (dot + dotGap), y, dot, dot), Texture2D.whiteTexture);
             }
             GUI.color = previous;
+        }
+
+        // 2026-11-29: the role's numbers as bars (health, damage, repair, revive): name, a bar filled to multiplier / CarouselStatMax,
+        // and the value (health and damage as the real numbers, repair and revive as a multiplier). No role = all normal.
+        private static void DrawStats(GameConfig config, RoleDefinition role, Rect area, int count, float s)
+        {
+            float health = role != null ? role.MaxHealthMultiplier : 1f, damage = role != null ? role.BulletDamageMultiplier : 1f;
+            float repair = role != null ? role.RepairSpeedMultiplier : 1f, revive = role != null ? role.ReviveSpeedMultiplier : 1f;
+            float[] multipliers = { health, damage, repair, revive };
+            string[] values =
+            {
+                Mathf.RoundToInt(config.MaxPlayerHealth * health).ToString(),
+                Mathf.RoundToInt(config.BulletDamage * damage).ToString(),
+                "x" + repair.ToString("0.0#"),
+                "x" + revive.ToString("0.0#"),
+            };
+            float rowH = config.CarouselStatRowAndBar.x * s, barH = config.CarouselStatRowAndBar.y * s;
+            float labelW = area.width * 0.28f, valueW = area.width * 0.16f, barW = area.width - labelW - valueW;
+            var previous = GUI.color;
+            for (int i = 0; i < count; i++)
+            {
+                float y = area.y + i * rowH;
+                UiSkin.Label(new Rect(area.x, y, labelW, rowH), config.CarouselStatLabels[i], config.CarouselStatFontSize, TextAnchor.MiddleLeft, config.UiTextColor);
+                var bar = new Rect(area.x + labelW, y + (rowH - barH) * 0.5f, barW, barH);
+                GUI.color = config.SettingsSliderBackColor;
+                GUI.DrawTexture(bar, Texture2D.whiteTexture);
+                GUI.color = config.SettingsSliderFillColor;
+                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(multipliers[i] / config.CarouselStatMax), bar.height), Texture2D.whiteTexture);
+                GUI.color = previous;
+                UiSkin.Label(new Rect(bar.xMax, y, valueW, rowH), values[i], config.CarouselStatFontSize, TextAnchor.MiddleRight,
+                    multipliers[i] > 1.001f ? config.CharacterReadyColor : config.UiTextColor, FontStyle.Bold);
+            }
         }
 
         // The character as in the game, scaled up: idle frame of its body sheet, and the rifle arm at aim 0 placed at the

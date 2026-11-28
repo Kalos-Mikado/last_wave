@@ -572,7 +572,7 @@ namespace LastWave.Config
         [Min(0f)] public float HealthRegenPerSecond = 5f;
 
         /// <summary>When true, every standing player is healed to full the moment a wave rest starts (story 011, guessed: true).</summary>
-        public bool FullHealOnWaveCleared = true;
+        public bool FullHealOnWaveCleared = false; // 2026-11-29: off at the user's request (health carries over between waves)
 
         /// <summary>Seconds between two shots from one player (server enforces it).</summary>
         [Min(0.01f)] public float FireInterval = 0.25f;
@@ -1160,10 +1160,10 @@ namespace LastWave.Config
         // ---- 2026-11-29: character carousel on the lobby screen (reference pixels, see UiReferenceHeight). ----
 
         /// <summary>Centre of the shown character, in reference pixels from the top-left (right of the lobby panel).</summary>
-        public Vector2 CarouselCentre = new Vector2(1430f, 600f);
+        public Vector2 CarouselCentre = new Vector2(1430f, 540f);
 
         /// <summary>Height the character's sheet cell is drawn at, in reference pixels (the figure fills most of it).</summary>
-        [Min(10f)] public float CarouselCharacterHeight = 520f;
+        [Min(10f)] public float CarouselCharacterHeight = 480f;
 
         /// <summary>Size of the left and right arrow buttons, in reference pixels.</summary>
         [Min(10f)] public float CarouselArrowSize = 100f;
@@ -1172,7 +1172,7 @@ namespace LastWave.Config
         [Min(0f)] public float CarouselArrowOffset = 400f;
 
         /// <summary>Top of the "Choose your character" title, in reference pixels.</summary>
-        public float CarouselTitleY = 230f;
+        public float CarouselTitleY = 170f;
 
         /// <summary>Width of the title plate and of the info panel under the character, in reference pixels.</summary>
         [Min(10f)] public float CarouselTextWidth = 600f;
@@ -1203,6 +1203,18 @@ namespace LastWave.Config
 
         /// <summary>Colour of the shadow under the character (alpha = darkness at its centre).</summary>
         public Color CarouselShadowColor = new Color(0f, 0f, 0f, 0.55f);
+
+        /// <summary>Names of the four stat bars in the info panel: health, damage, repair speed, revive speed.</summary>
+        public string[] CarouselStatLabels = { "Health", "Damage", "Repair", "Revive" };
+
+        /// <summary>Multiplier that fills a stat bar completely (1 = half full, the normal value).</summary>
+        [Min(1f)] public float CarouselStatMax = 2f;
+
+        /// <summary>Height of one stat row and of its bar, in reference pixels.</summary>
+        public Vector2 CarouselStatRowAndBar = new Vector2(30f, 14f);
+
+        /// <summary>Font size of the stat names and values.</summary>
+        [Min(8)] public int CarouselStatFontSize = 20;
 
         /// <summary>Lobby background picture (Art/UI/lobby-background.png, optional). Empty: the menu picture tinted with <see cref="LobbyBackgroundTint"/>.</summary>
         public Texture2D LobbyBackgroundTexture;
